@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>基于ReID的多媒体教师身份识别系统</title>
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/insight.css">
+<link rel="stylesheet" href="/assets/attendance.css">
+<link rel="stylesheet" href="/assets/attendance-v3.css">
+<link rel="stylesheet" href="/assets/attendance-state.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%231b7fc4'/><rect x='4' y='5' width='8' height='6' fill='white'/></svg>">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <span class="logo"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M3 4h18v3H3zM3 10h8v10H3zM13 10h8v10h-8z" fill="currentColor"/></svg></span>
+    基于ReID的多媒体教师身份识别系统
+  </div>
+  <div class="header-right">
+    <label class="quality" title="仅影响实时视频；高画质会增加带宽和服务器负载">
+      画质
+      <select id="qualitySel">
+        <option value="low">流畅 480P</option>
+        <option value="medium">标清 720P</option>
+        <option value="high">高清 1080P</option>
+      </select>
+    </label>
+    <div class="user">Admin <span class="caret"></span></div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <a class="tab" href="#/home" data-route="home">
+    <svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 1.5 1 7h2v7h4V10h2v4h4V7h2z" fill="currentColor"/></svg>首页
+  </a>
+  <a class="tab" href="#/live" data-route="live">
+    <svg viewBox="0 0 16 16" width="13" height="13"><path d="M6.5 2a4.5 4.5 0 1 0 2.8 8l3.4 3.4 1.4-1.4-3.4-3.4A4.5 4.5 0 0 0 6.5 2zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z" fill="currentColor"/></svg>实时查询
+  </a>
+  <a class="tab" href="#/schedule" data-route="schedule">
+    <svg viewBox="0 0 16 16" width="13" height="13"><path d="M2 3h12v2H2zm0 4h12v2H2zm0 4h12v2H2z" fill="currentColor"/></svg>课表查询
+  </a>
+  <a class="tab" href="#/insight" data-route="insight">
+    <svg viewBox="0 0 16 16" width="13" height="13"><path d="M2 13h3V8H2zm4.5 0h3V4h-3zM11 13h3V6h-3z" fill="currentColor"/></svg>教学运行统计
+  </a>
+  <a class="tab" href="#/attendance" data-route="attendance">
+    <svg viewBox="0 0 16 16" width="13" height="13"><path d="M2.2 2.2h11.6v11.6H2.2V2.2zm1.5 1.5v8.6h8.6V3.7H3.7zm1.1 4.1 1.5-1.5 1.5 1.5 2.8-2.8 1.5 1.5-4.3 4.3-3-3z" fill="currentColor"/></svg>课堂出勤
+  </a>
+</nav>
+
+<div class="app-body">
+  <aside class="sidebar">
+    <div class="side-title"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" fill="currentColor"/></svg>菜单</div>
+
+    <div class="menu-group open">
+      <div class="menu-head"><span class="tri"></span>签到查询</div>
+      <div class="menu-items">
+        <a href="#/live" data-menu="live">签到实时查询</a>
+        <a href="#/history" data-menu="history">签到历史数据查询</a>
+        <a href="#/stats" data-menu="stats">签到统计信息</a>
+      </div>
+    </div>
+
+    <div class="menu-group open">
+      <div class="menu-head"><span class="tri"></span>多媒体教学数据管理</div>
+      <div class="menu-items">
+        <a href="#/schedule" data-menu="schedule">课表数据查询</a>
+        <a href="#/card" data-menu="card">插卡使用数据</a>
+        <a href="#/remote" data-menu="remote">远程开启数据</a>
+        <a href="#/snapshots" data-menu="snapshots">监控截图数据</a>
+      </div>
+    </div>
+
+    <div class="menu-group open">
+      <div class="menu-head"><span class="tri"></span>人脸识别</div>
+      <div class="menu-items">
+        <a href="#/face" data-menu="face">人脸识别核验</a>
+        <a href="#/verified" data-menu="verified">人脸核验记录</a>
+      </div>
+    </div>
+
+    <div class="menu-group open">
+      <div class="menu-head"><span class="tri"></span>课堂出勤</div>
+      <div class="menu-items">
+        <a href="#/attendance" data-menu="attendance">课堂出勤总览</a>
+        <a href="#/engagement" data-menu="engagement">听课状态分析</a>
+        <a href="#/behavior" data-menu="behavior">课堂行为评分</a>
+      </div>
+    </div>
+
+    <div class="menu-group open">
+      <div class="menu-head"><span class="tri"></span>判定规则</div>
+      <div class="menu-items">
+        <a href="#/rules" data-menu="rules">判定规则</a>
+      </div>
+    </div>
+
+    <div class="side-foot">
+      <div class="dot"></div>
+      <span id="apiState">接口连接中…</span>
+    </div>
+  </aside>
+
+  <main class="content" id="view"></main>
+</div>
+
+<footer class="app-footer">
+  <span>山东师范大学 · 信息化工作办公室 · 教学改革研究项目（2018T13）</span>
+  <span class="right" id="footInfo">数据来源：电子班牌课表接口</span>
+</footer>
+
+<!-- 课堂出勤 v3：加载实现后由 app.js 挂载到 #/attendance -->
+<script src="/assets/attendance-v3.js"></script>
+<script src="/assets/attendance-state.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

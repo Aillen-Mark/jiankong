@@ -1,0 +1,360 @@
+/* ============================================================
+   人脸核验统计 · 独立视觉层
+   只给 #/insight 用，类名统一 fx- 前缀，不引用 style.css 的
+   panel / kpi / table / badge，避免和现有页面互相影响。
+   ============================================================ */
+
+.fx {
+  --fx-ink: #0c1f2e;
+  --fx-ink2: #17364c;
+  --fx-line: #e3ebf3;
+  --fx-dim: #7d92a4;
+  --fx-accent: #12b5a5;
+  --fx-blue: #1b7fc4;
+  --fx-ok: #1f9d5f;
+  --fx-bad: #d0473f;
+  --fx-warn: #d99a2b;
+  padding: 14px 16px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- 顶部深色主题条 ---------- */
+.fx-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 20px 24px 18px;
+  color: #eaf4fb;
+  background:
+    radial-gradient(900px 240px at 8% -50%, #1f7099 0%, rgba(31, 112, 153, 0) 62%),
+    linear-gradient(118deg, #0b1e2e 0%, #123a52 52%, #0d2b3d 100%);
+  box-shadow: 0 10px 26px -18px rgba(9, 31, 46, .9);
+}
+.fx-hero::after {
+  content: '';
+  position: absolute;
+  right: -70px;
+  top: -110px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(18, 181, 165, .34), rgba(18, 181, 165, 0) 66%);
+  pointer-events: none;
+}
+.fx-eyebrow {
+  font: 600 10px/1 ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: .24em;
+  color: #6fd8cc;
+  text-transform: uppercase;
+}
+.fx-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  margin: 7px 0 5px;
+}
+.fx-sub {
+  font-size: 11.5px;
+  color: #9db9cd;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fx-sub i {
+  font-style: normal;
+  color: #cfe6f3;
+}
+.fx-hero-nums {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 38px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.fx-hn b {
+  display: block;
+  font: 700 27px/1.1 ui-monospace, Menlo, Consolas, monospace;
+  color: #fff;
+  letter-spacing: -.5px;
+}
+.fx-hn span {
+  font-size: 10.5px;
+  color: #8fb0c6;
+  letter-spacing: .07em;
+}
+.fx-hn em {
+  font-style: normal;
+  font-size: 13px;
+  color: #7fd8cb;
+}
+
+/* ---------- 维度切换 ---------- */
+.fx-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: #fff;
+  border: 1px solid var(--fx-line);
+  border-radius: 12px;
+  padding: 9px 12px;
+}
+.fx-seg {
+  display: inline-flex;
+  background: #eef3f8;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+}
+.fx-seg button {
+  border: 0;
+  background: transparent;
+  color: #506b80;
+  font-size: 12px;
+  padding: 6px 15px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.fx-seg button:hover { color: #0c2b40; }
+.fx-seg button.on {
+  background: #fff;
+  color: #0c2f45;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(16, 48, 68, .16);
+}
+.fx-spacer { flex: 1; }
+.fx-chip {
+  font-size: 11px;
+  color: #4b6478;
+  background: #f4f8fb;
+  border: 1px solid var(--fx-line);
+  border-radius: 20px;
+  padding: 4px 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fx-chip b { color: #0c2f45; font: 700 12px/1 ui-monospace, Menlo, monospace; }
+.fx-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fx-accent);
+  font-style: normal;
+}
+.fx-link {
+  font-size: 11.5px;
+  color: var(--fx-blue);
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(27, 127, 196, .45);
+  padding-bottom: 1px;
+  cursor: pointer;
+}
+
+/* ---------- 卡片骨架 ---------- */
+.fx-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 1100px) { .fx-duo { grid-template-columns: 1fr; } }
+.fx-card {
+  background: #fff;
+  border: 1px solid var(--fx-line);
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  min-width: 0;
+}
+.fx-card-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.fx-card-h h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fx-ink);
+  letter-spacing: .3px;
+}
+.fx-card-h .fx-note {
+  font-size: 10.5px;
+  color: var(--fx-dim);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.fx-empty {
+  padding: 34px 10px;
+  text-align: center;
+  color: var(--fx-dim);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.fx-empty b { color: #45607a; display: block; font-size: 13px; margin-bottom: 2px; }
+
+/* ---------- 热力矩阵 ---------- */
+.fx-heat { overflow-x: auto; }
+.fx-heat svg { display: block; }
+.fx-heat text { font-family: inherit; }
+.fx-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--fx-dim);
+  margin-top: 8px;
+}
+.fx-legend i {
+  width: 15px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+/* ---------- 趋势 ---------- */
+.fx-trend svg { display: block; width: 100%; height: auto; }
+
+/* ---------- 学院排行 ---------- */
+.fx-rank-row { margin-bottom: 9px; }
+.fx-rank-top {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #35506a;
+  margin-bottom: 4px;
+}
+.fx-rank-top .n {
+  width: 17px;
+  color: #a8bccd;
+  font: 700 10.5px/1 ui-monospace, Menlo, monospace;
+  flex: none;
+}
+.fx-rank-top .nm {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-rank-top .v { font: 700 12px/1 ui-monospace, Menlo, monospace; color: var(--fx-ink2); }
+.fx-rank-top .p { color: #a8bccd; width: 44px; text-align: right; font-size: 10.5px; }
+.fx-track {
+  height: 8px;
+  border-radius: 5px;
+  background: #eff4f8;
+  overflow: hidden;
+  display: flex;
+}
+.fx-track i { display: block; height: 100%; }
+
+/* ---------- 教师卡 ---------- */
+.fx-teachers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+}
+.fx-tcard {
+  border: 1px solid var(--fx-line);
+  border-radius: 11px;
+  padding: 9px 10px;
+  background: linear-gradient(180deg, #fbfdff, #f5f9fc);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.fx-tcard img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: #dfe9f1;
+  flex: none;
+}
+.fx-tcard .tx { min-width: 0; }
+.fx-tcard .tx b {
+  display: block;
+  font-size: 12px;
+  color: #16324a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-tcard .tx span {
+  font-size: 10px;
+  color: #8ba0b1;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-tcard .tv {
+  margin-left: auto;
+  text-align: right;
+  flex: none;
+  font: 700 14px/1 ui-monospace, Menlo, monospace;
+  color: var(--fx-blue);
+}
+.fx-tcard .tv small { display: block; font: 400 9.5px/1.6 inherit; color: #9dadbb; }
+
+/* ---------- 明细表（自绘，不复用 .grid） ---------- */
+.fx-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.fx-table th {
+  text-align: left;
+  font-weight: 600;
+  color: #6d8598;
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--fx-line);
+  white-space: nowrap;
+}
+.fx-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #f2f6fa;
+  color: #26445c;
+  white-space: nowrap;
+}
+.fx-table tr:last-child td { border-bottom: 0; }
+.fx-table tbody tr:hover td { background: #f8fbfd; }
+.fx-table td.num {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  text-align: right;
+}
+.fx-table td.name { color: #12324a; font-weight: 600; }
+.fx-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+.fx-muted { color: #a3b4c2; }
+.fx-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.fx-pill.ok { background: #e6f6ed; color: #17764a; }
+.fx-pill.bad { background: #fdeceb; color: #a5342f; }
+.fx-pill.info { background: #e9f2fa; color: #15628f; }
+.fx-tablewrap { overflow-x: auto; }
+
+/* ---------- 说明 ---------- */
+.fx-foot {
+  font-size: 10.5px;
+  color: #8ea3b3;
+  line-height: 1.85;
+  border-left: 3px solid #d8e6f0;
+  padding: 2px 0 2px 11px;
+}
+.fx-foot b { color: #5d7488; }

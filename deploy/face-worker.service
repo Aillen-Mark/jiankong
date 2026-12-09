@@ -1,0 +1,15 @@
+[Unit]
+Description=Face Recognition Worker (YuNet + ArcFace)
+After=network.target reid-web.service
+Wants=reid-web.service
+
+[Service]
+WorkingDirectory=/opt/reid-web
+ExecStart=/opt/face/python/bin/python3 -u /opt/reid-web/tools/face_worker.py --root /opt/reid-web --cameras /opt/cameras.json --interval 20
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

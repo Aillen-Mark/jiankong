@@ -1,0 +1,101 @@
+# ========== 敏感数据：绝不入库 ==========
+# 本地真实凭据（本文件由 local_secrets.example.json 复制生成）
+local_secrets.json
+data/.session_secret
+.session_secret
+
+# 人脸/生物识别数据（真实人物）
+data/face-db.json
+data/face-snaps/
+data/face-events/
+data/teacher-photos/
+
+# 摄像头与内网拓扑（含明文密码、72 个内网 IP）
+data/cameras.json
+data/device-rooms.json
+data/probe-result.json
+data/streams.json
+
+# 学校原始业务数据
+data/semester-schedule-rooms.json
+data/classrooms.json
+data/analysis.json
+data/back-camera-ranking.json
+data/faces_zone.json
+data/cache/
+data/academic/
+data/bc-exam-rooms.json
+data/enrollment*.json
+data/seat-counts*.json
+data/seat-zones.json
+
+# 学校下发文档（学生刷卡记录、教师名单、考场安排、研究报告）
+*.xlsx
+*.xls
+*.doc
+*.docx
+
+# 实景照片（真实教室）
+docs/camera-audit/*.jpg
+docs/face-evidence/
+docs/screenshots/
+
+# ========== 大文件：不适合 git ==========
+data/models/
+*.onnx
+*.pt
+*.pth
+
+# ========== 依赖与缓存 ==========
+mp_re/tools/node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# ========== 备份与临时文件 ==========
+*.bak
+*.bak.*
+*.orig
+*.log
+.DS_Store
+.workbuddy/
+
+# ========== 逆向工作区产物 ==========
+mp_re/incoming/
+mp_re/out/
+
+# 第三方逆向工具（外链依赖，非本项目代码）
+mp_re/tools/
+
+# ========== 2026-11-09 补充：交接期间的临时产物 ==========
+_backup_before_sync_*/
+_cleanup_*/
+_transfer/
+_pack/
+shots/
+
+# ========== 凭据截图（根目录两张 PNG 是 PG 连接信息，含明文密码）==========
+/*.png
+
+# ========== 运行期数据与证据图（含学生人脸画面）==========
+data/attendance/
+data/attendance-snaps/
+data/attendance-status.json
+data/attendance.db
+data/training/
+reports/**/*.png
+
+# ========== 本地分析产物（非项目代码）==========
+*.tmp
+_*.py
+
+# ========== 文档配图（页面截图，含真实教室数据）==========
+docs/**/*.png
+!/tools/_secrets.py
+
+# 2026-12-09 公开前清理：校内业务数据 / 无关逆向工作区
+data/podium-zone.json
+data/fixtures/
+mp_re/

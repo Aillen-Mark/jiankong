@@ -1,0 +1,19 @@
+[Unit]
+Description=Classroom Attendance Count Worker (head detector)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/reid-web
+ExecStart=/opt/face/python/bin/python3 -u /opt/reid-web/tools/count_worker.py --root /opt/reid-web --model /opt/reid-web/data/models/head_best_1280.onnx --input-size 1280 --tiles 1x1 --conf 0.35 --hub http://<SERVER_HOST>:9800 --active-hours 6-23
+Restart=always
+RestartSec=10
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+CPUWeight=50
+MemoryHigh=1500M
+StartLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target

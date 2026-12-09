@@ -1,0 +1,15 @@
+[Unit]
+Description=ReID Classroom Web (port 8090)
+After=network-online.target camera-hub.service
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/reid-web
+Environment=CAM_HUB=http://127.0.0.1:9800
+Environment=CAM_HUB_PUBLIC=http://<SERVER_HOST>:9800
+ExecStart=/usr/bin/python3 -u server.py --host 0.0.0.0 --port 8090
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

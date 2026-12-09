@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>教室后摄像头机位评估</title>
+<style>
+body{font:13px/1.6 -apple-system,"PingFang SC",sans-serif;color:#2a3a4a;margin:0;background:#f5f7f9}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+h1{font-size:19px;margin:6px 0 2px}
+.sub{color:#7a8b99;font-size:12px;margin-bottom:14px}
+.legend{display:flex;gap:10px;margin:10px 0 16px;flex-wrap:wrap}
+.legend span{padding:3px 10px;border-radius:11px;font-size:12px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+th,td{padding:9px 10px;border-bottom:1px solid #eef2f5;text-align:left;vertical-align:middle}
+th{background:#f0f4f8;font-weight:600;font-size:12px;color:#4a5b6a;position:sticky;top:0}
+tr:hover td{background:#f7fafc}
+.tier{display:inline-block;padding:2px 10px;border-radius:11px;font-size:12px;white-space:nowrap}
+img.th{width:200px;border-radius:6px;display:block}
+.evi{color:#4a5b6a;font-size:12px}
+.note{color:#7a8b99;font-size:12px}
+.card{background:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:14px;font-size:12.5px;color:#4a5b6a}
+</style></head><body><div class="wrap">
+<h1>教室后摄像头机位评估 —— 适合人脸识别的教室筛选</h1>
+<div class="sub">2026-10-22 11:08-11:31 实拍 36 间教室后摄像头（1080p 主码流，每间 8-19 帧）· YuNet 正脸检测 + SSD 人体检测 + 讲台几何目测</div>
+<div class="card"><b>结论：</b>
+A 梯队 <b>13 间</b>（教师站位人脸 ≥50px，可直接建库识别）、
+B 梯队 <b>10 间</b>（中距，需正脸抓拍或超分增强）、
+C 梯队 <b>10 间</b>（机位远，不建议）、
+故障 <b>3 间</b>。
+注意：后摄像头装在教室后方、朝向讲台，教师板书时是背影，只有转身面向学生时才露出正脸——
+识别须按「连续抓拍取正脸」设计；空的教室按讲台在画面中的占比目测分级，建议有课时复测。</div>
+<div class="legend">
+<span style="background:#e8f7ee;color:#1f7d46">A 梯队 · 近 · 可直接做人脸识别 · 13 间</span>
+<span style="background:#fdf4e2;color:#9a6a11">B 梯队 · 中 · 需正脸抓拍/超分 · 10 间</span>
+<span style="background:#fdeceb;color:#a5342f">C 梯队 · 远 · 不建议 · 10 间</span>
+<span style="background:#f1f4f7;color:#6b7b8a">故障 梯队 · 设备异常，需现场处理 · 3 间</span>
+</div><table><thead><tr><th>教室</th><th>机位</th><th>实测证据</th><th>备注</th><th>抓拍画面</th></tr></thead><tbody>
+<tr>
+<td><b>厚德楼307</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 51px；人体高 835px（全场最近）</td>
+<td class="note">抓拍帧有运动模糊，部署时建议多帧择优</td>
+<td><img class="th" src="camera-audit/厚德楼307_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>厚德楼309</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 53px</td>
+<td class="note">教师面向学生时正脸清晰</td>
+<td><img class="th" src="camera-audit/厚德楼309_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼220</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">空场目测：98 寸大屏+黑板占满画面，讲台距机位约 3-4 米</td>
+<td class="note">几何上最近的一批，待有课时复测</td>
+<td><img class="th" src="camera-audit/崇德楼220_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼320</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 52px；人体高 710px</td>
+<td class="note">小教室，教师站在讲台正对机位</td>
+<td><img class="th" src="camera-audit/崇德楼320_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼322</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">目测正脸清晰（教师低头写字时未检出，抬头即可）</td>
+<td class="note">机位近，构图正</td>
+<td><img class="th" src="camera-audit/崇德楼322_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼324</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 59px</td>
+<td class="note">教师面向学生时清晰</td>
+<td><img class="th" src="camera-audit/崇德楼324_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>教学4楼4205</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">人体高 746px（板书侧脸 43px，转正预计 55px+）</td>
+<td class="note">机位很近，建议部署时多帧择优</td>
+<td><img class="th" src="camera-audit/教学4楼4205_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>教学4楼4230</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">讲台区实测 54px（当帧为上台学生，教师站位相同）</td>
+<td class="note">机位近</td>
+<td><img class="th" src="camera-audit/教学4楼4230_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>明德楼215</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 67px</td>
+<td class="note">清晰度全场第二</td>
+<td><img class="th" src="camera-audit/明德楼215_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>正德楼104</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 59px</td>
+<td class="note">教师面向学生时清晰</td>
+<td><img class="th" src="camera-audit/正德楼104_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>正德楼105</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 59px</td>
+<td class="note">教师站讲台时正对机位</td>
+<td><img class="th" src="camera-audit/正德楼105_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>正德楼204</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">实测正脸 73px（全场最佳）</td>
+<td class="note">机位近，画面稳定</td>
+<td><img class="th" src="camera-audit/正德楼204_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>正德楼206</b></td>
+<td><span class="tier" style="background:#e8f7ee;color:#1f7d46">A · 近</span></td>
+<td class="evi">人体高 646px（估算脸宽 53px）</td>
+<td class="note">机位近但构图偏右，讲台常在画面左缘</td>
+<td><img class="th" src="camera-audit/正德楼206_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>厚德楼103</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">实测正脸 37px；人体高 403px</td>
+<td class="note">教师多背对/侧对镜头，正脸时刻少</td>
+<td><img class="th" src="camera-audit/厚德楼103_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>厚德楼306</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">人体高 411px（估算脸宽 34px）</td>
+<td class="note">教师常站在屏幕左侧、背对镜头</td>
+<td><img class="th" src="camera-audit/厚德楼306_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼114</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">实测正脸 34px</td>
+<td class="note">距离可以但画面偏暗，勉强</td>
+<td><img class="th" src="camera-audit/崇德楼114_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼207</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">空场目测：讲台/板书区占画面约 2/3</td>
+<td class="note">几何中近，待有课时复测</td>
+<td><img class="th" src="camera-audit/崇德楼207_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼218</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">空场目测：讲台/板书区占画面约 2/3</td>
+<td class="note">几何中近，待有课时复测</td>
+<td><img class="th" src="camera-audit/崇德楼218_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>教学4楼4304</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">空场目测：黑板约占画面宽 65%</td>
+<td class="note">几何中近，待有课时复测</td>
+<td><img class="th" src="camera-audit/教学4楼4304_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>明德楼220</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">空场目测：黑板约占画面宽 60%</td>
+<td class="note">几何中近，待有课时复测</td>
+<td><img class="th" src="camera-audit/明德楼220_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>明德楼310</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">实测正脸 37px</td>
+<td class="note">教师在投影幕后，被遮挡</td>
+<td><img class="th" src="camera-audit/明德楼310_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>明德楼319</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">空场目测：黑板约占画面宽 55%</td>
+<td class="note">几何中近，待有课时复测</td>
+<td><img class="th" src="camera-audit/明德楼319_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>正德楼103</b></td>
+<td><span class="tier" style="background:#fdf4e2;color:#9a6a11">B · 中</span></td>
+<td class="evi">空场目测：黑板约占画面宽 55%</td>
+<td class="note">几何中距，待有课时复测</td>
+<td><img class="th" src="camera-audit/正德楼103_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>厚德楼105</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">实测正脸 26px；教师远在讲台另一端</td>
+<td class="note">阶梯大教室，机位太远</td>
+<td><img class="th" src="camera-audit/厚德楼105_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>厚德楼107</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">实测正脸 27px；人体高 261px</td>
+<td class="note">教室大，讲台远</td>
+<td><img class="th" src="camera-audit/厚德楼107_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼107</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">空场目测：黑板约占画面宽 45%</td>
+<td class="note">中距偏远，待有课时复测</td>
+<td><img class="th" src="camera-audit/崇德楼107_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>崇德楼116</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">空场目测：黑板约占画面宽 40%</td>
+<td class="note">待有课时复测</td>
+<td><img class="th" src="camera-audit/崇德楼116_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>教学4楼4209</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">空场目测：黑板约占画面宽 25%</td>
+<td class="note">阶梯教室，机位远</td>
+<td><img class="th" src="camera-audit/教学4楼4209_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>教学4楼4211</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">空场目测：黑板约占画面宽 30%</td>
+<td class="note">机位远</td>
+<td><img class="th" src="camera-audit/教学4楼4211_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>明德楼108</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">空场目测：黑板约占画面宽 30%</td>
+<td class="note">机位远</td>
+<td><img class="th" src="camera-audit/明德楼108_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>明德楼110</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">空场目测：黑板约占画面宽 40%</td>
+<td class="note">机位偏远</td>
+<td><img class="th" src="camera-audit/明德楼110_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>正德楼106</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">空场目测：黑板约占画面宽 35%</td>
+<td class="note">机位偏远</td>
+<td><img class="th" src="camera-audit/正德楼106_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>正德楼108</b></td>
+<td><span class="tier" style="background:#fdeceb;color:#a5342f">C · 远</span></td>
+<td class="evi">讲台区 62px 为投影幕里的人脸（误检）；真教师在后排角落</td>
+<td class="note">机位远</td>
+<td><img class="th" src="camera-audit/正德楼108_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>厚德楼102</b></td>
+<td><span class="tier" style="background:#f1f4f7;color:#6b7b8a">故障 · 设备异常，需现场处理</span></td>
+<td class="evi">RTSP 连接超时（71/72 台里唯一不通的一台）</td>
+<td class="note">需现场检查设备或 ONU 供电</td>
+<td>无画面</td>
+</tr>
+<tr>
+<td><b>厚德楼106</b></td>
+<td><span class="tier" style="background:#f1f4f7;color:#6b7b8a">故障 · 设备异常，需现场处理</span></td>
+<td class="evi">抓到的帧整体全灰</td>
+<td class="note">镜头被遮挡或传感器故障，需现场检查</td>
+<td><img class="th" src="camera-audit/厚德楼106_后.jpg" loading="lazy"></td>
+</tr>
+<tr>
+<td><b>明德楼312</b></td>
+<td><span class="tier" style="background:#f1f4f7;color:#6b7b8a">故障 · 设备异常，需现场处理</span></td>
+<td class="evi">镜头对着窗户/天花板，拍不到讲台</td>
+<td class="note">需重新调整云台角度</td>
+<td><img class="th" src="camera-audit/明德楼312_后.jpg" loading="lazy"></td>
+</tr>
+</tbody></table></div></body></html>

@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>座位数录入 · 课堂出勤 R1</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230d2a44'/><rect x='3.5' y='4.5' width='9' height='3' fill='%23a6d8c9'/><rect x='3.5' y='9' width='6' height='2.4' fill='%232e9a84'/></svg>">
+<!--
+  ==========================================================================
+  座位数录入工具（R1）—— 单文件、零依赖，双击即可用（file:// 也能跑）
+  --------------------------------------------------------------------------
+  用途：36 间教室逐间看前摄像头抓拍，录入「座位数」，导出 data/seat-counts.json，
+       再用 tools/import_seats.py 导入 SQLite 的 seat 表。
+  · 图片来自抓拍主机（默认 http://<SERVER_HOST>:8090），只读 img，不请求接口
+  · 每间教室默认展示「当天识别人数最多的那一帧」——人最多的画面最适合数座位
+  · 数据只存本机 localStorage，不上传任何地方；导出/导入靠 JSON 文件
+  · 教室清单与前摄像头 IP 来自 data/classrooms.json；抓拍路径来自
+    data/fixtures/attendance-2026-11-01.trim.json（由 tools/build_seat_entry.js 注入）
+  ==========================================================================
+-->
+<style>
+:root{
+  --ink:#0c2333;--ink2:#16364e;--sub:#5b6b7a;--line:#e3ebf3;--bg:#f2f6fa;--card:#fff;
+  --blue:#1a6fb5;--blue-d:#0c5a95;--teal:#12a08f;
+  --ok:#17764a;--warn:#8a6100;--bad:#a5342f;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* 顶栏 */
+.r1-top{height:48px;display:flex;align-items:center;gap:14px;padding:0 18px;
+  background:linear-gradient(96deg,#0a2536,#10394f 60%,#0b2b3e);color:#eaf4fb}
+.r1-top .logo{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(150deg,#1d7fbf,#12a08f);font:700 12px/1 var(--mono)}
+.r1-top b{font-size:15px;letter-spacing:.3px}
+.r1-top .sub{font:500 10px/1.3 var(--mono);color:#7fa8c0;letter-spacing:.09em}
+.r1-top .sp{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#a9c7da}
+.r1-btn{appearance:none;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);
+  color:#dceefa;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}
+.r1-btn:hover{background:rgba(255,255,255,.16)}
+.r1-btn.pri{background:#1a6fb5;border-color:#1a6fb5;color:#fff;font-weight:600}
+.r1-btn.pri:hover{background:#0c5a95}
+
+/* 布局 */
+.r1-wrap{display:grid;grid-template-columns:272px minmax(0,1fr) 336px;gap:0;height:calc(100vh - 48px)}
+.r1-col{min-height:0;display:flex;flex-direction:column}
+.r1-col.l{border-right:1px solid var(--line);background:#fff}
+.r1-col.c{background:#0f1b24}
+.r1-col.r{border-left:1px solid var(--line);background:#fff}
+
+/* 左：教室清单 */
+.r1-lh{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.r1-lh b{font-size:13px}
+.r1-lh .cnt{margin-left:auto;font:700 12px/1 var(--mono);color:var(--blue-d)}
+.r1-list{flex:1;overflow:auto;padding:6px 0 12px}
+.r1-grp{padding:7px 12px 3px;font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.04em;
+  background:linear-gradient(90deg,#f7fafd,transparent 80%)}
+.r1-room{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;font-size:13px;border-left:3px solid transparent}
+.r1-room:hover{background:#f6f9fc}
+.r1-room.on{background:#e9f3fb;border-left-color:var(--blue);font-weight:600}
+.r1-room .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r1-room .v{margin-left:auto;font:700 12px/1 var(--mono);color:var(--ink2)}
+.r1-room .v.none{color:#b4bfca;font-weight:500}
+.r1-room.todo .v{color:#c9a24a}
+.r1-room.na{opacity:.6}
+
+/* 中：图 */
+.r1-shot{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:#0f1b24}
+.r1-shot img{max-width:100%;max-height:100%;display:block;cursor:zoom-in}
+.r1-shot.zoom img{max-width:none;max-height:none;cursor:zoom-out;transform-origin:center}
+.r1-cap{position:absolute;left:12px;bottom:10px;background:rgba(4,16,24,.72);color:#cfe6f3;
+  font:500 11px/1.4 var(--mono);padding:5px 9px;border-radius:6px;max-width:70%}
+.r1-cap b{color:#fff}
+.r1-ph{padding:40px;text-align:center;color:#6f8ea2;font-size:12.5px;line-height:1.8}
+.r1-ph a{color:#7cc4ef}
+.r1-nav{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#0b1720;border-top:1px solid #1b2c38;color:#9fc0d4;font-size:12px}
+.r1-nav .sp{margin-left:auto;display:flex;gap:6px}
+.r1-nav button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#dceefa;
+  border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer}
+.r1-nav button:hover{background:rgba(255,255,255,.18)}
+
+/* 右：录入 */
+.r1-rh{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.r1-rh h2{margin:0;font-size:16px;letter-spacing:.2px}
+.r1-rh .meta{margin-top:3px;font-size:11.5px;color:var(--sub)}
+.r1-body{flex:1;overflow:auto;padding:14px}
+.r1-field{margin-bottom:14px}
+.r1-field label{display:block;font-size:11.5px;color:var(--sub);margin-bottom:5px}
+.r1-seats{display:flex;align-items:center;gap:10px}
+.r1-seats input{width:132px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;
+  font:700 28px/1 var(--mono);text-align:center;color:var(--ink);background:#fff}
+.r1-seats input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,111,181,.12)}
+.r1-seats .unit{font-size:12px;color:var(--sub)}
+.r1-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.r1-chips button{appearance:none;border:1px solid var(--line);background:#fff;border-radius:999px;
+  padding:3px 10px;font:600 12px/1.6 var(--mono);color:var(--ink2);cursor:pointer}
+.r1-chips button:hover{border-color:var(--blue);color:var(--blue-d);background:#f4f9fe}
+.r1-radio{display:flex;gap:6px}
+.r1-radio button{flex:1;appearance:none;border:1px solid var(--line);background:#fff;border-radius:8px;
+  padding:6px 8px;font-size:12px;color:var(--ink2);cursor:pointer}
+.r1-radio button.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.r1-radio button.on.warn{background:#c9a24a;border-color:#c9a24a;color:#fff}
+.r1-radio button.on.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.r1-note{width:100%;min-height:56px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px}
+.r1-hint{font-size:11px;color:var(--sub);background:#f7fafd;border:1px solid var(--line2,#eef3f8);border-radius:8px;padding:8px 10px;line-height:1.6}
+.r1-hint b{color:var(--ink2)}
+.r1-keys{font:500 10.5px/1.8 var(--mono);color:#93a9bb}
+.r1-keys kbd{background:#eef3f8;border:1px solid #dbe6f0;border-radius:4px;padding:0 4px;font:inherit}
+
+/* 底部进度 */
+.r1-foot{border-top:1px solid var(--line);padding:10px 14px;background:#fff}
+.r1-prog{height:8px;border-radius:5px;background:#eef3f8;overflow:hidden}
+.r1-prog i{display:block;height:100%;background:linear-gradient(90deg,#6fb2df,#1a6fb5);border-radius:5px;transition:width .18s}
+.r1-stat{display:flex;align-items:baseline;gap:12px;margin-top:7px;font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden}
+.r1-stat b{font:700 13px/1 var(--mono);color:var(--ink2);margin-left:2px}
+.r1-stat .ok b{color:var(--ok)} .r1-stat .todo b{color:#c9a24a} .r1-stat .na b{color:var(--bad)}
+.r1-stat .sp{margin-left:auto;font:500 10.5px/1 var(--mono);color:#93a9bb}
+
+/* 顶层：mask/抽屉 */
+.r1-mask{position:fixed;inset:0;background:rgba(6,21,32,.5);display:none;z-index:40}
+.r1-mask.on{display:block}
+.r1-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,92vw);
+  background:#fff;border-radius:12px;box-shadow:0 30px 60px -30px #000;z-index:41;display:none;flex-direction:column}
+.r1-dlg.on{display:flex}
+.r1-dlg h3{margin:0;padding:14px 16px 10px;font-size:14px}
+.r1-dlg pre{margin:0;padding:0 16px;max-height:46vh;overflow:auto;font:500 11.5px/1.6 var(--mono);color:#24435c;background:#f7fafd;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.r1-dlg .row{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px}
+.r1-toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);background:#0b2130;color:#eaf4fb;
+  padding:9px 15px;border-radius:9px;font-size:12.5px;opacity:0;pointer-events:none;transition:all .2s;z-index:60}
+.r1-toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:1500px){
+  .r1-wrap{grid-template-columns:236px minmax(0,1fr) 300px}
+  .r1-seats input{width:112px;font-size:24px}
+  #baseMini{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="r1-top">
+  <span class="logo">座</span>
+  <div>
+    <div><b>座位数录入 · R1</b></div>
+    <div class="sub">seat entry · 36 rooms</div>
+  </div>
+  <div class="sp">
+    <span id="baseLabel" class="num"></span>
+    <button class="r1-btn" id="btnBase">抓拍主机…</button>
+    <button class="r1-btn" id="btnImport">导入 JSON</button>
+    <button class="r1-btn" id="btnJson">预览 JSON</button>
+    <button class="r1-btn pri" id="btnExport">导出 seat-counts.json</button>
+  </div>
+</div>
+
+<div class="r1-wrap">
+  <div class="r1-col l">
+    <div class="r1-lh"><b>教室</b><span class="cnt" id="cntTop">0 / 36</span></div>
+    <div class="r1-list" id="list"></div>
+  </div>
+
+  <div class="r1-col c">
+    <div class="r1-shot" id="shot"></div>
+    <div class="r1-nav">
+      <span id="shotMeta">—</span>
+      <span class="sp">
+        <button id="btnZoom">放大</button>
+        <button id="btnOpen">打开原图</button>
+        <button id="btnPrev">← 上一间</button>
+        <button id="btnNext">下一间 →</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="r1-col r">
+    <div class="r1-rh">
+      <h2 id="roomName">—</h2>
+      <div class="meta" id="roomMeta"></div>
+    </div>
+    <div class="r1-body">
+      <div class="r1-field">
+        <label>座位数（这间教室实际有多少个座位）</label>
+        <div class="r1-seats">
+          <input id="seats" type="number" min="1" max="600" inputmode="numeric" placeholder="——">
+          <span class="unit">座</span>
+        </div>
+        <div class="r1-chips" id="chips"></div>
+      </div>
+
+      <div class="r1-field">
+        <label>录入状态</label>
+        <div class="r1-radio" id="status">
+          <button data-st="done">已录</button>
+          <button data-st="todo">待数</button>
+          <button data-st="na">无法拍摄</button>
+        </div>
+      </div>
+
+      <div class="r1-field">
+        <label>备注（可不填）</label>
+        <textarea class="r1-note" id="note" placeholder="例：后排加座 4 个；讲台旁 2 个单座；按图数得 48"></textarea>
+      </div>
+
+      <div class="r1-hint" id="hint"></div>
+
+      <div class="r1-field" style="margin-top:12px">
+        <label>键位</label>
+        <div class="r1-keys"><kbd>Enter</kbd> 保存并下一间 · <kbd>↑</kbd><kbd>↓</kbd> 换教室 · <kbd>Esc</kbd> 清空输入</div>
+      </div>
+    </div>
+    <div class="r1-foot">
+      <div class="r1-prog"><i id="prog" style="width:0%"></i></div>
+      <div class="r1-stat">
+        <span class="ok">已录<b id="stDone">0</b></span>
+        <span class="todo">待数<b id="stTodo">36</b></span>
+        <span class="na">无法拍摄<b id="stNa">0</b></span>
+        <span class="sp" id="baseMini">抓拍主机 http://<SERVER_HOST>:8090</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="r1-mask" id="mask"></div>
+<div class="r1-dlg" id="dlg">
+  <h3 id="dlgTitle">seat-counts.json</h3>
+  <pre id="dlgBody"></pre>
+  <div class="row">
+    <button class="r1-btn" id="dlgClose" style="border-color:#dbe6f0;color:#16364e;background:#fff">关闭</button>
+    <button class="r1-btn pri" id="dlgDl">下载文件</button>
+  </div>
+</div>
+<div class="r1-toast" id="toast"></div>
+<input type="file" id="file" accept="application/json,.json" style="display:none">
+
+<script id="seat-data" type="application/json">{"generatedAt":"2026-11-02T07:45:26.782Z","snapDate":"2026-11-01","snapBase":"http://<SERVER_HOST>:8090","rooms":[{"name":"厚德楼102","building":"厚德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"厚德楼105","building":"厚德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"厚德楼107","building":"厚德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"厚德楼306","building":"厚德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"厚德楼103","building":"厚德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"厚德楼106","building":"厚德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"厚德楼307","building":"厚德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"厚德楼309","building":"厚德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"正德楼106","building":"正德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"正德楼108","building":"正德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"正德楼103","building":"正德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"正德楼104","building":"正德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"正德楼105","building":"正德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"正德楼204","building":"正德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"正德楼206","building":"正德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"明德楼108","building":"明德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"明德楼110","building":"明德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"明德楼310","building":"明德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"明德楼312","building":"明德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"明德楼215","building":"明德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"明德楼220","building":"明德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"明德楼319","building":"明德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼107","building":"崇德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼114","building":"崇德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼116","building":"崇德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼207","building":"崇德楼","size":"大教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼218","building":"崇德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼220","building":"崇德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼320","building":"崇德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼322","building":"崇德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"崇德楼324","building":"崇德楼","size":"小教室","frontIp":"<INTERNAL_HOST>"},{"name":"教学4楼4209","building":"教学4楼","size":"大教室","frontIp":"10.20.4.26"},{"name":"教学4楼4211","building":"教学4楼","size":"大教室","frontIp":"10.20.4.27"},{"name":"教学4楼4205","building":"教学4楼","size":"小教室","frontIp":"10.20.4.28"},{"name":"教学4楼4230","building":"教学4楼","size":"小教室","frontIp":"10.20.4.29"},{"name":"教学4楼4304","building":"教学4楼","size":"小教室","frontIp":"10.20.4.30"}],"snaps":{"厚德楼102":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC102_20261101_1400.jpg","at":"2026-11-01 14:00:40","p":38},"厚德楼105":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC105_20261101_1400.jpg","at":"2026-11-01 14:00:46","p":45},"厚德楼107":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC107_20261101_1000.jpg","at":"2026-11-01 10:00:29","p":3},"厚德楼306":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC306_20261101_1400.jpg","at":"2026-11-01 14:01:22","p":37},"厚德楼103":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC103_20261101_1400.jpg","at":"2026-11-01 14:01:52","p":34},"厚德楼106":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC106_20261101_1400.jpg","at":"2026-11-01 14:01:57","p":31},"厚德楼307":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC307_20261101_1600.jpg","at":"2026-11-01 16:02:24","p":2},"厚德楼309":{"u":"/attendance-snaps/%E5%8E%9A%E5%BE%B7%E6%A5%BC309_20261101_1800.jpg","at":"2026-11-01 18:02:28","p":2},"正德楼106":{"u":"/attendance-snaps/%E6%AD%A3%E5%BE%B7%E6%A5%BC106_20261101_1400.jpg","at":"2026-11-01 14:03:02","p":82},"正德楼108":{"u":"/attendance-snaps/%E6%AD%A3%E5%BE%B7%E6%A5%BC108_20261101_1600.jpg","at":"2026-11-01 16:03:04","p":40},"正德楼103":{"u":"/attendance-snaps/%E6%AD%A3%E5%BE%B7%E6%A5%BC103_20261101_2000.jpg","at":"2026-11-01 20:03:30","p":49},"正德楼104":{"u":"/attendance-snaps/%E6%AD%A3%E5%BE%B7%E6%A5%BC104_20261101_1600.jpg","at":"2026-11-01 16:03:38","p":9},"正德楼105":{"u":"/attendance-snaps/%E6%AD%A3%E5%BE%B7%E6%A5%BC105_20261101_1400.jpg","at":"2026-11-01 14:04:11","p":39},"正德楼204":{"u":"/attendance-snaps/%E6%AD%A3%E5%BE%B7%E6%A5%BC204_20261101_1600.jpg","at":"2026-11-01 16:04:13","p":24},"正德楼206":{"u":"/attendance-snaps/%E6%AD%A3%E5%BE%B7%E6%A5%BC206_20261101_2000.jpg","at":"2026-11-01 20:04:38","p":25},"明德楼108":{"u":"/attendance-snaps/%E6%98%8E%E5%BE%B7%E6%A5%BC108_20261101_1400.jpg","at":"2026-11-01 14:04:50","p":31},"明德楼110":{"u":"/attendance-snaps/%E6%98%8E%E5%BE%B7%E6%A5%BC110_20261101_1400.jpg","at":"2026-11-01 14:05:19","p":93},"明德楼310":{"u":"/attendance-snaps/%E6%98%8E%E5%BE%B7%E6%A5%BC310_20261101_1400.jpg","at":"2026-11-01 14:05:24","p":55},"明德楼312":{"u":"/attendance-snaps/%E6%98%8E%E5%BE%B7%E6%A5%BC312_20261101_2000.jpg","at":"2026-11-01 20:05:46","p":58},"明德楼215":{"u":"/attendance-snaps/%E6%98%8E%E5%BE%B7%E6%A5%BC215_20261101_1000.jpg","at":"2026-11-01 10:02:06","p":3},"明德楼220":{"u":"/attendance-snaps/%E6%98%8E%E5%BE%B7%E6%A5%BC220_20261101_1400.jpg","at":"2026-11-01 14:06:33","p":10},"明德楼319":{"u":"/attendance-snaps/%E6%98%8E%E5%BE%B7%E6%A5%BC319_20261101_1400.jpg","at":"2026-11-01 14:06:38","p":51},"崇德楼107":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC107_20261101_1400.jpg","at":"2026-11-01 14:07:09","p":61},"崇德楼114":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC114_20261101_1800.jpg","at":"2026-11-01 18:07:04","p":21},"崇德楼116":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC116_20261101_1600.jpg","at":"2026-11-01 16:07:39","p":8},"崇德楼207":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC207_20261101_1600.jpg","at":"2026-11-01 16:07:44","p":3},"崇德楼218":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC218_20261101_1400.jpg","at":"2026-11-01 14:08:19","p":36},"崇德楼220":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC220_20261101_1400.jpg","at":"2026-11-01 14:08:23","p":24},"崇德楼320":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC320_20261101_1600.jpg","at":"2026-11-01 16:08:47","p":28},"崇德楼322":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC322_20261101_2000.jpg","at":"2026-11-01 20:08:45","p":37},"崇德楼324":{"u":"/attendance-snaps/%E5%B4%87%E5%BE%B7%E6%A5%BC324_20261101_1600.jpg","at":"2026-11-01 16:09:20","p":47},"教学4楼4209":{"u":"/attendance-snaps/%E6%95%99%E5%AD%A64%E6%A5%BC4209_20261101_1000.jpg","at":"2026-11-01 10:03:15","p":54},"教学4楼4211":{"u":"/attendance-snaps/%E6%95%99%E5%AD%A64%E6%A5%BC4211_20261101_1400.jpg","at":"2026-11-01 14:10:03","p":46},"教学4楼4205":{"u":"/attendance-snaps/%E6%95%99%E5%AD%A64%E6%A5%BC4205_20261101_1400.jpg","at":"2026-11-01 14:10:08","p":20},"教学4楼4230":{"u":"/attendance-snaps/%E6%95%99%E5%AD%A64%E6%A5%BC4230_20261101_1400.jpg","at":"2026-11-01 14:10:38","p":28},"教学4楼4304":{"u":"/attendance-snaps/%E6%95%99%E5%AD%A64%E6%A5%BC4304_20261101_1400.jpg","at":"2026-11-01 14:10:42","p":65}}}</script>
+<script>
+(function () {
+  'use strict';
+  const DATA = JSON.parse(document.getElementById('seat-data').textContent || '{}');
+  const ROOMS = DATA.rooms || [];
+  const SNAPS = DATA.snaps || {};
+  const LS = 'seat-entry-v1';
+  const CHIPS = [40, 48, 56, 60, 72, 90, 120];
+
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const S = {
+    idx: 0,
+    base: localStorage.getItem(LS + '-base') || DATA.snapBase || 'http://<SERVER_HOST>:8090',
+    map: {},          // room -> {seats, status, note, updatedAt}
+  };
+
+  /* ---------- 本地存档 ---------- */
+  function load() {
+    try {
+      const raw = localStorage.getItem(LS);
+      if (raw) S.map = JSON.parse(raw).map || {};
+    } catch (e) { S.map = {}; }
+    ROOMS.forEach((r) => {
+      if (!S.map[r.name]) S.map[r.name] = { seats: null, status: 'todo', note: '', updatedAt: '' };
+    });
+  }
+  function save() {
+    localStorage.setItem(LS, JSON.stringify({ map: S.map, at: new Date().toISOString() }));
+  }
+
+  /* ---------- 渲染 ---------- */
+  function current() { return ROOMS[S.idx]; }
+
+  function renderList() {
+    const byB = new Map();
+    ROOMS.forEach((r) => { if (!byB.has(r.building)) byB.set(r.building, []); byB.get(r.building).push(r); });
+    let html = '';
+    byB.forEach((arr, b) => {
+      html += '<div class="r1-grp">' + esc(b) + ' · ' + arr.length + ' 间</div>';
+      arr.forEach((r) => {
+        const v = S.map[r.name] || {};
+        const i = ROOMS.indexOf(r);
+        const cls = v.status === 'done' ? 'room done' : v.status === 'na' ? 'room na' : 'room todo';
+        const val = v.status === 'na' ? '—' : (v.seats == null ? '…' : v.seats);
+        html += '<div class="' + (i === S.idx ? 'r1-room on' : 'r1-room') + ' ' + (v.status === 'done' ? '' : '') + '" data-i="' + i + '">'
+          + '<span class="nm">' + esc(r.name) + '</span>'
+          + '<span class="v' + (v.seats == null && v.status !== 'na' ? ' none' : '') + '">' + val + '</span></div>';
+      });
+    });
+    $('#list').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.r1-room'), (el) => {
+      el.onclick = () => { S.idx = Number(el.dataset.i); renderAll(); };
+    });
+  }
+
+  function renderShot() {
+    const r = current(), sn = SNAPS[r.name];
+    const shot = $('#shot');
+    if (!sn) {
+      shot.innerHTML = '<div class="r1-ph">这间教室没有可用抓拍<br><span style="opacity:.7">可以现场数，或先点「无法拍摄」</span></div>';
+      $('#shotMeta').textContent = '无抓拍';
+      return;
+    }
+    const url = S.base.replace(/\/+$/, '') + sn.u;
+    shot.innerHTML = '<img id="img" src="' + esc(url) + '" alt="' + esc(r.name) + ' 前摄像头抓拍">'
+      + '<div class="r1-cap">' + esc(r.name) + ' · <b>' + esc(sn.at.slice(0, 16)) + '</b> · 该帧识别 <b>' + sn.p + '</b> 人</div>';
+    const img = $('#img');
+    img.onerror = () => {
+      shot.innerHTML = '<div class="r1-ph">抓拍图加载失败（' + esc(S.base) + '）<br>'
+        + '<a href="' + esc(url) + '" target="_blank" rel="noopener">点这里直接打开原图</a> · 或改下方的抓拍主机</div>';
+    };
+    img.onclick = () => shot.classList.toggle('zoom');
+    $('#shotMeta').textContent = sn.at.slice(11, 16) + ' · 识别 ' + sn.p + ' 人 · ' + (r.size || '');
+    $('#btnOpen').onclick = () => window.open(url, '_blank');
+  }
+
+  function renderForm() {
+    const r = current(), v = S.map[r.name] || {};
+    $('#roomName').textContent = r.name;
+    $('#roomMeta').textContent = (r.building || '') + ' · ' + (r.size || '') + (r.frontIp ? ' · 前摄像头 ' + r.frontIp : '');
+    $('#seats').value = v.seats == null ? '' : v.seats;
+    $('#note').value = v.note || '';
+    Array.prototype.forEach.call(document.querySelectorAll('#status button'), (b) => {
+      b.classList.toggle('on', b.dataset.st === (v.status || 'todo'));
+      b.classList.toggle('warn', b.dataset.st === 'todo' && b.classList.contains('on'));
+      b.classList.toggle('bad', b.dataset.st === 'na' && b.classList.contains('on'));
+    });
+    const sn = SNAPS[r.name];
+    $('#hint').innerHTML = sn
+      ? '参考：这天这间教室最多识别到 <b>' + sn.p + '</b> 人，座位数应 <b>≥ ' + sn.p + '</b>。座位数只用来算上座率（' + '<b>人数 ÷ 座位</b>），不参与出勤率。'
+      : '没有抓拍时也可以现场数；数完把状态改成「已录」。';
+  }
+
+  function renderStats() {
+    let done = 0, todo = 0, na = 0, sum = 0;
+    ROOMS.forEach((r) => {
+      const v = S.map[r.name] || {};
+      if (v.status === 'done' && v.seats > 0) { done++; sum += v.seats; }
+      else if (v.status === 'na') na++; else todo++;
+    });
+    $('#stDone').textContent = done;
+    $('#stTodo').textContent = todo;
+    $('#stNa').textContent = na;
+    $('#cntTop').textContent = done + ' / ' + ROOMS.length;
+    $('#prog').style.width = (done / ROOMS.length * 100).toFixed(1) + '%';
+    $('#baseLabel').textContent = S.base.replace(/^https?:\/\//, '');
+    $('#baseMini').textContent = '抓拍主机 ' + S.base.replace(/^https?:\/\//, '');
+  }
+
+  function renderAll() { renderList(); renderShot(); renderForm(); renderStats(); }
+
+  /* ---------- 交互 ---------- */
+  function commit(advance) {
+    const r = current();
+    const st = (document.querySelector('#status button.on') || {}).dataset;
+    const raw = $('#seats').value.trim();
+    const seats = raw === '' ? null : Math.round(Number(raw));
+    const status = (st && st.st) || 'todo';
+    if (status === 'done' && !(seats > 0)) { toast('填了座位数再标「已录」'); $('#seats').focus(); return; }
+    S.map[r.name] = {
+      seats: status === 'na' ? null : seats,
+      status: status,
+      note: $('#note').value.trim(),
+      updatedAt: new Date().toISOString(),
+    };
+    save();
+    if (advance) {
+      /* 找下一间「待数」的，没有就下一间 */
+      let n = S.idx;
+      for (let k = 1; k <= ROOMS.length; k++) {
+        const j = (S.idx + k) % ROOMS.length;
+        if ((S.map[ROOMS[j].name] || {}).status !== 'done') { n = j; break; }
+      }
+      S.idx = n;
+    }
+    renderAll();
+    $('#seats').focus();
+  }
+
+  function setStatus(st) {
+    Array.prototype.forEach.call(document.querySelectorAll('#status button'), (b) => {
+      b.classList.toggle('on', b.dataset.st === st);
+      b.classList.toggle('warn', b.dataset.st === 'todo' && b.dataset.st === st);
+      b.classList.toggle('bad', b.dataset.st === 'na' && b.dataset.st === st);
+    });
+  }
+
+  function payload() {
+    return {
+      source: 'tools/seat_entry.html',
+      exportedAt: new Date().toISOString(),
+      total: ROOMS.length,
+      rooms: ROOMS.map((r) => {
+        const v = S.map[r.name] || {};
+        const sn = SNAPS[r.name] || {};
+        return {
+          room: r.name, building: r.building, size: r.size || '',
+          seats: v.status === 'na' ? null : (v.seats == null ? null : v.seats),
+          status: v.status || 'todo', note: v.note || '',
+          sample: sn.u || '', sampleAt: sn.at || '', samplePresent: sn.p == null ? null : sn.p,
+          updatedAt: v.updatedAt || '',
+        };
+      }),
+    };
+  }
+
+  let toastT = null;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+  }
+
+  function openDlg(title, body, dl) {
+    $('#dlgTitle').textContent = title;
+    $('#dlgBody').textContent = body;
+    $('#dlg').classList.add('on'); $('#mask').classList.add('on');
+    $('#dlgDl').onclick = dl || null;
+    $('#dlgDl').style.display = dl ? '' : 'none';
+  }
+  function closeDlg() { $('#dlg').classList.remove('on'); $('#mask').classList.remove('on'); }
+
+  function download() {
+    const blob = new Blob([JSON.stringify(payload(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'seat-counts.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    toast('已导出 seat-counts.json —— 放回 data/ 后跑 tools/import_seats.py');
+  }
+
+  /* ---------- 事件 ---------- */
+  $('#chips').innerHTML = CHIPS.map((n) => '<button data-n="' + n + '">' + n + '</button>').join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#chips button'), (b) => {
+    b.onclick = () => { $('#seats').value = b.dataset.n; };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#status button'), (b) => {
+    b.onclick = () => { setStatus(b.dataset.st); };
+  });
+  $('#btnNext').onclick = () => { commit(true); };
+  $('#btnPrev').onclick = () => { S.idx = (S.idx - 1 + ROOMS.length) % ROOMS.length; renderAll(); $('#seats').focus(); };
+  $('#btnZoom').onclick = () => { $('#shot').classList.toggle('zoom'); };
+  $('#btnExport').onclick = download;
+  $('#btnJson').onclick = () => openDlg('seat-counts.json（预览，未下载）', JSON.stringify(payload(), null, 2), download);
+  $('#dlgClose').onclick = closeDlg;
+  $('#mask').onclick = closeDlg;
+  $('#btnBase').onclick = () => {
+    const v = prompt('抓拍主机地址（证据图所在服务器）', S.base);
+    if (!v) return;
+    S.base = v.trim().replace(/\/+$/, '');
+    localStorage.setItem(LS + '-base', S.base);
+    renderAll();
+  };
+  $('#btnImport').onclick = () => $('#file').click();
+  $('#file').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try {
+        const j = JSON.parse(fr.result);
+        (j.rooms || []).forEach((x) => {
+          if (!S.map[x.room]) return;
+          S.map[x.room] = { seats: x.seats == null ? null : Number(x.seats), status: x.status || 'done', note: x.note || '', updatedAt: x.updatedAt || '' };
+        });
+        save(); renderAll(); toast('已导入 ' + (j.rooms || []).length + ' 间');
+      } catch (err) { toast('JSON 解析失败：' + err.message); }
+    };
+    fr.readAsText(f);
+    e.target.value = '';
+  };
+  document.addEventListener('keydown', (e) => {
+    if ($('#dlg').classList.contains('on')) { if (e.key === 'Escape') closeDlg(); return; }
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (e.key === 'Enter' && tag === 'input') { e.preventDefault(); commit(true); return; }
+    if (e.key === 'Escape') { $('#seats').value = ''; $('#seats').focus(); return; }
+    if (tag === 'textarea') return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); S.idx = (S.idx + 1) % ROOMS.length; renderAll(); $('#seats').focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); S.idx = (S.idx - 1 + ROOMS.length) % ROOMS.length; renderAll(); $('#seats').focus(); }
+  });
+
+  /* ---------- 启动 ---------- */
+  load();
+  renderAll();
+  $('#seats').focus();
+  window.SeatEntry = { state: S, payload: payload };
+})();
+</script>
+</body>
+</html>

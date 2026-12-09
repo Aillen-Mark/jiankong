@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>座位区多边形编辑器 · 课堂出勤统计</title>
+<style>
+  :root{
+    --bg:#12151a; --bg2:#191d24; --line:#2a3039; --fg:#e6e9ee; --dim:#8b95a5;
+    --accent:#3d8bfd; --ok:#2fbf71; --warn:#e8a33d; --err:#e5534b; --blue:#3da5ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg); color:var(--fg); overflow:hidden;
+    font:14px/1.5 "Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    display:flex; flex-direction:column}
+  header{display:flex; align-items:center; gap:10px; padding:7px 12px; background:var(--bg2);
+    border-bottom:1px solid var(--line); flex-wrap:wrap; flex:0 0 auto}
+  .brand{font-weight:700; color:#fff; letter-spacing:.5px}
+  .spacer{flex:1 1 auto}
+  button{background:#232a33; color:var(--fg); border:1px solid var(--line); border-radius:6px;
+    padding:6px 10px; font-size:13px; cursor:pointer; font-family:inherit}
+  button:hover{background:#2c343f; border-color:#3a4451}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{background:#2f7bea}
+  input[type=text],input[type=file],select{background:#0e1116; color:var(--fg);
+    border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-family:inherit; font-size:13px}
+  #room{width:190px}
+  .tag{font-size:12px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); color:var(--dim)}
+  .tag.on{background:#1d2c44; color:#cfe2ff; border-color:#2f4a6b}
+  main{flex:1 1 auto; display:flex; min-height:0}
+  #stage{flex:1 1 auto; display:flex; align-items:center; justify-content:center; position:relative;
+    background:radial-gradient(circle at 50% 40%, #1a1f27 0%, #0e1116 100%); overflow:hidden; min-width:0}
+  canvas{display:block; cursor:crosshair; touch-action:none}
+  aside{flex:0 0 320px; border-left:1px solid var(--line); background:var(--bg2);
+    display:flex; flex-direction:column; min-height:0}
+  aside h2{margin:0; padding:8px 12px; font-size:12px; letter-spacing:1px; color:var(--dim);
+    border-bottom:1px solid var(--line); font-weight:600; text-transform:uppercase}
+  .sec{padding:10px 12px; border-bottom:1px solid #1e232b}
+  #polyList{overflow:auto; flex:1 1 auto}
+  .prow{display:flex; align-items:center; gap:8px; padding:6px 12px; border-bottom:1px solid #1e232b; font-size:13px}
+  .prow .nm{flex:1 1 auto; color:#cbd5e1}
+  .prow .x{color:var(--err); cursor:pointer; border:1px solid var(--line); border-radius:4px; padding:0 6px}
+  .prow .x:hover{background:#2a1b1b}
+  #vertList{max-height:190px; overflow:auto; font:12px/1.6 Consolas,monospace; color:var(--dim)}
+  #vertList b{color:var(--fg); font-weight:600}
+  textarea{width:100%; height:110px; background:#0e1116; color:#cfe2ff; border:1px solid var(--line);
+    border-radius:6px; padding:8px; font:12px/1.5 Consolas,monospace; resize:vertical}
+  footer{flex:0 0 auto; padding:6px 12px; background:var(--bg2); border-top:1px solid var(--line);
+    color:var(--dim); font-size:12.5px; display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+  footer kbd{background:#0e1116; border:1px solid var(--line); border-radius:4px; padding:0 5px;
+    font-family:Consolas,monospace; font-size:11.5px; color:#cbd5e1}
+  #toast{position:fixed; left:50%; bottom:58px; transform:translateX(-50%); background:#0b0e13;
+    border:1px solid var(--line); color:#fff; padding:9px 16px; border-radius:8px; font-size:13px;
+    opacity:0; pointer-events:none; transition:opacity .18s; z-index:50; max-width:80vw; text-align:center}
+  #toast.show{opacity:1}
+  #toast.err{border-color:var(--err); color:#ffd7d4}
+  #toast.ok{border-color:var(--ok); color:#d6ffe6}
+  #toast.warn{border-color:var(--warn); color:#ffeccc}
+  .hint{color:var(--dim); font-size:12px; margin-top:6px}
+  .row{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">座位区编辑器</div>
+  <button id="btnOpenImg">打开图片</button>
+  <button id="btnOpenDir">浏览图片目录…</button>
+  <select id="imgSel" style="max-width:280px"><option value="">（未选择目录）</option></select>
+  <span class="tag" id="imgInfo">未加载图片</span>
+  <div class="spacer"></div>
+  <span style="color:var(--dim); font-size:13px">教室名</span>
+  <input id="room" type="text" placeholder="如 厚德楼103">
+  <span class="tag" id="stat">0 区域 / 0 顶点</span>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+  </div>
+  <aside>
+    <h2>当前多边形（未闭合）</h2>
+    <div class="sec">
+      <div id="curInfo" style="font-size:13px; color:#cbd5e1">0 个顶点</div>
+      <div id="vertList" style="margin-top:6px"></div>
+      <div class="row">
+        <button id="btnClose" class="primary">闭合多边形</button>
+        <button id="btnUndoV">撤销上一顶点</button>
+        <button id="btnClearCur">放弃当前</button>
+      </div>
+    </div>
+
+    <h2>已闭合区域</h2>
+    <div id="polyList"><div class="prow"><span class="nm">（还没有区域）</span></div></div>
+
+    <div class="sec">
+      <div class="row" style="margin-top:0">
+        <button id="btnDelLast">删除上一个</button>
+        <button id="btnDelAll">全部清空</button>
+      </div>
+    </div>
+
+    <h2>导出 / 合并</h2>
+    <div class="sec">
+      <div class="row" style="margin-top:0">
+        <button id="btnExport" class="primary">导出本教室 JSON</button>
+        <button id="btnPickExisting">读取现有 seat-zones.json</button>
+      </div>
+      <div class="row">
+        <button id="btnLoadRoom" disabled>载入本教室已存区域</button>
+        <button id="btnMerge" disabled>合并后整体导出</button>
+      </div>
+      <div class="hint" id="existingInfo">未读取现有 JSON。</div>
+      <textarea id="out" spellcheck="false" readonly placeholder="{&quot;教室名&quot;: [[[x,y],...]]}"></textarea>
+      <div class="row">
+        <button id="btnCopy">复制 JSON</button>
+        <button id="btnCopyAll" disabled>复制合并结果</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div><kbd>左键</kbd> 加顶点 · <kbd>双击</kbd>/<kbd>Enter</kbd> 闭合 · <kbd>Backspace</kbd>/<kbd>右键</kbd> 撤上一顶点 ·
+    <kbd>Esc</kbd> 放弃当前多边形</div>
+  <div class="spacer"></div>
+  <div id="cursor">鼠标 —</div>
+</footer>
+
+<input id="inpImg" type="file" accept="image/*" style="display:none">
+<input id="inpExisting" type="file" accept=".json,application/json" style="display:none">
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============================== 状态 ============================== */
+const $ = (id) => document.getElementById(id);
+const IMG_EXT = /\.(jpe?g|png|bmp|webp)$/i;
+
+const S = {
+  img: null, w: 0, h: 0, scale: 1,
+  polys: [],        // 已闭合: [[[x,y],...], ...]
+  cur: [],          // 当前多边形顶点
+  objUrl: null,
+  existing: null,   // 读到的现成 seat-zones.json
+  dirImages: []     // [{name, handle}]
+};
+
+const canvas = $('cv');
+const ctx = canvas.getContext('2d');
+
+/* ============================== 工具 ============================== */
+function stripExt(n){ const i = n.lastIndexOf('.'); return i < 0 ? n : n.slice(0, i); }
+function isImage(n){ return IMG_EXT.test(n); }
+
+let toastTimer = null;
+function toast(msg, kind){
+  const el = $('toast');
+  el.textContent = msg; el.className = 'show ' + (kind || '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3000);
+}
+
+function inferRoom(name){
+  const stem = stripExt(name || '');
+  const m = stem.match(/^(.+?)_\d{4}-\d{2}-\d{2}/);
+  if (m) return m[1];
+  return stem;
+}
+
+function roomName(){
+  const v = ($('room').value || '').trim();
+  return v || inferRoom(S.imgName || '');
+}
+
+/* ============================== 图片载入 ============================== */
+async function openImageFs(){
+  if (!window.showOpenFilePicker){
+    $('inpImg').click();
+    return;
+  }
+  try{
+    const [h] = await window.showOpenFilePicker({
+      types: [{ description: '图片', accept: { 'image/*': ['.jpg', '.jpeg', '.png', '.bmp', '.webp'] } }]
+    });
+    const f = await h.getFile();
+    loadImageFile(f);
+  }catch(e){
+    if (e && e.name === 'AbortError') return;
+    $('inpImg').click();
+  }
+}
+
+function loadImageFile(file){
+  const url = URL.createObjectURL(file);
+  if (S.objUrl) URL.revokeObjectURL(S.objUrl);
+  S.objUrl = url;
+  const im = new Image();
+  im.onload = () => {
+    S.img = im; S.w = im.naturalWidth; S.h = im.naturalHeight; S.imgName = file.name;
+    if (!$('room').value.trim()) $('room').value = inferRoom(file.name);
+    layout(); draw(); updateAll();
+    toast('已加载 ' + file.name + '（' + S.w + '×' + S.h + '）', 'ok');
+  };
+  im.onerror = () => toast('图片解码失败：' + file.name, 'err');
+  im.src = url;
+}
+
+async function openDir(){
+  if (!window.showDirectoryPicker){ toast('该浏览器不支持目录选择，请用「打开图片」逐个选', 'warn'); return; }
+  try{
+    const dir = await window.showDirectoryPicker({ mode: 'read' });
+    const list = [];
+    for await (const entry of dir.values()){
+      if (entry.kind === 'file' && isImage(entry.name)) list.push({ name: entry.name, handle: entry });
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+    S.dirImages = list;
+    const sel = $('imgSel');
+    sel.innerHTML = '';
+    if (!list.length){ toast('这个目录里没有图片', 'warn'); return; }
+    for (const it of list){
+      const o = document.createElement('option');
+      o.value = it.name; o.textContent = it.name;
+      sel.appendChild(o);
+    }
+    toast('目录里有 ' + list.length + ' 张图，选一张开始画', 'ok');
+    sel.onchange = async () => {
+      const hit = S.dirImages.find(x => x.name === sel.value);
+      if (!hit) return;
+      try{ loadImageFile(await hit.handle.getFile()); }
+      catch(e){ toast('读取失败：' + (e.message || e), 'err'); }
+    };
+  }catch(e){
+    if (e && e.name === 'AbortError') return;
+    toast('打开目录失败：' + (e && e.message ? e.message : e), 'err');
+  }
+}
+
+/* ============================== 画布 ============================== */
+function layout(){
+  const stage = $('stage');
+  const cw = Math.max(80, stage.clientWidth - 16);
+  const ch = Math.max(80, stage.clientHeight - 16);
+  if (!S.w || !S.h) return;
+  S.scale = Math.min(cw / S.w, ch / S.h);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(S.w * S.scale * dpr);
+  canvas.height = Math.round(S.h * S.scale * dpr);
+  canvas.style.width = Math.round(S.w * S.scale) + 'px';
+  canvas.style.height = Math.round(S.h * S.scale) + 'px';
+}
+
+function draw(){
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!S.img) return;
+  ctx.setTransform(S.scale * dpr, 0, 0, S.scale * dpr, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(S.img, 0, 0, S.w, S.h);
+  const px = 1 / S.scale;
+
+  // 已闭合区域：实线蓝框 + 半透明填充
+  S.polys.forEach((poly, i) => {
+    if (poly.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(poly[0][0], poly[0][1]);
+    for (let k = 1; k < poly.length; k++) ctx.lineTo(poly[k][0], poly[k][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(61,165,255,0.22)';
+    ctx.fill();
+    ctx.lineWidth = 2.2 * px;
+    ctx.strokeStyle = 'rgba(80,190,255,0.98)';
+    ctx.stroke();
+    poly.forEach((p, vi) => {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 4 * px, 0, Math.PI * 2);
+      ctx.fillStyle = '#3da5ff'; ctx.fill();
+      if (vi === 0){
+        ctx.font = (12 * px) + 'px Consolas, monospace';
+        ctx.fillStyle = '#fff';
+        drawLabel('P' + (i + 1), p[0] + 8 * px, p[1] - 8 * px, 12 * px);
+      }
+    });
+  });
+
+  // 当前多边形：黄色虚线
+  if (S.cur.length){
+    ctx.beginPath();
+    ctx.moveTo(S.cur[0][0], S.cur[0][1]);
+    for (let k = 1; k < S.cur.length; k++) ctx.lineTo(S.cur[k][0], S.cur[k][1]);
+    ctx.setLineDash([6 * px, 5 * px]);
+    ctx.lineWidth = 1.8 * px;
+    ctx.strokeStyle = 'rgba(232,163,61,0.98)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    S.cur.forEach((p, vi) => {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 5 * px, 0, Math.PI * 2);
+      ctx.fillStyle = vi === 0 ? '#ffd27f' : '#e8a33d';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.lineWidth = 1.2 * px;
+      ctx.stroke();
+    });
+  }
+}
+
+function drawLabel(text, x, y, size){
+  const pad = 3 / S.scale;
+  const w = ctx.measureText(text).width;
+  ctx.fillStyle = 'rgba(0,0,0,.6)';
+  ctx.fillRect(x - pad, y - size, w + 2 * pad, size + 2 * pad);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(text, x, y);
+}
+
+function canvasPos(ev){
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / S.scale, y: (ev.clientY - r.top) / S.scale };
+}
+
+/* ============================== 编辑操作 ============================== */
+function addVertex(ev){
+  if (!S.img){ toast('先加载一张教室图', 'warn'); return; }
+  const p = canvasPos(ev);
+  S.cur.push([Math.round(p.x), Math.round(p.y)]);
+  draw(); updateAll();
+}
+
+function popVertex(){
+  if (S.cur.length){ S.cur.pop(); draw(); updateAll(); }
+  else toast('当前多边形没有顶点（用「删除上一个」删已闭合区域）', 'warn');
+}
+
+function closePolygon(){
+  if (S.cur.length < 3){ toast('至少 3 个顶点才能闭合（当前 ' + S.cur.length + '）', 'warn'); return; }
+  S.polys.push(S.cur.slice());
+  S.cur = [];
+  draw(); updateAll();
+  toast('已闭合 1 个区域，共 ' + S.polys.length + ' 个', 'ok');
+}
+
+function clearCur(){
+  if (!S.cur.length){ return; }
+  S.cur = []; draw(); updateAll();
+}
+
+function delPoly(i){
+  S.polys.splice(i, 1);
+  draw(); updateAll();
+}
+
+/* ============================== 侧栏 / 状态 ============================== */
+function updateAll(){
+  const nv = S.polys.reduce((a, p) => a + p.length, 0);
+  $('stat').textContent = S.polys.length + ' 区域 / ' + nv + ' 顶点';
+  $('imgInfo').textContent = S.img ? (S.w + '×' + S.h + ' · ' + S.imgName) : '未加载图片';
+  $('curInfo').textContent = S.cur.length ? ('当前多边形 ' + S.cur.length + ' 个顶点（≥3 才能闭合）')
+                                          : '0 个顶点';
+  const vl = $('vertList');
+  vl.innerHTML = '';
+  S.cur.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.innerHTML = '<b>V' + (i + 1) + '</b>  [' + p[0] + ', ' + p[1] + ']';
+    vl.appendChild(d);
+  });
+
+  const pl = $('polyList');
+  pl.innerHTML = '';
+  if (!S.polys.length){
+    const d = document.createElement('div');
+    d.className = 'prow'; d.innerHTML = '<span class="nm">（还没有区域）</span>';
+    pl.appendChild(d);
+  }
+  S.polys.forEach((poly, i) => {
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = 'P' + (i + 1) + '：' + poly.length + ' 点　起 ' + poly[0][0] + ',' + poly[0][1];
+    const x = document.createElement('span');
+    x.className = 'x'; x.textContent = '×'; x.title = '删除这个区域';
+    x.onclick = () => delPoly(i);
+    row.appendChild(nm); row.appendChild(x);
+    pl.appendChild(row);
+  });
+
+  $('btnClose').disabled = S.cur.length < 3;
+  $('btnUndoV').disabled = !S.cur.length;
+  $('btnClearCur').disabled = !S.cur.length;
+  $('btnDelLast').disabled = !S.polys.length;
+  $('btnDelAll').disabled = !S.polys.length;
+  $('btnExport').disabled = !S.polys.length;
+  $('btnLoadRoom').disabled = !S.existing;
+  $('btnMerge').disabled = !S.existing;
+
+  // 导出片段预览
+  const frag = buildFragment();
+  $('out').value = frag ? JSON.stringify(frag, null, 1) : '';
+  $('btnCopy').disabled = !frag;
+
+  // 合并预览（写了现有 JSON 才有）
+  S.mergedText = '';
+  if (S.existing){
+    const room = roomName();
+    const merged = {};
+    Object.keys(S.existing).forEach(k => { merged[k] = S.existing[k]; });
+    if (room && S.polys.length){
+      merged[room] = S.polys.map(p => p.map(v => [Math.round(v[0]), Math.round(v[1])]));
+    }
+    S.mergedText = JSON.stringify(merged, null, 1);
+  }
+  $('btnCopyAll').disabled = !S.mergedText;
+}
+
+function buildFragment(){
+  const room = roomName();
+  if (!room || !S.polys.length) return null;
+  const o = {};
+  o[room] = S.polys.map(p => p.map(v => [Math.round(v[0]), Math.round(v[1])]));
+  return o;
+}
+
+/* ============================== 导出 / 合并 ============================== */
+function downloadJson(name, obj){
+  const blob = new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+function exportFragment(){
+  const frag = buildFragment();
+  if (!frag){ toast('先填教室名并画至少 1 个区域', 'warn'); return; }
+  const room = Object.keys(frag)[0];
+  downloadJson('seat-zones.' + room + '.json', frag);
+  toast('已导出片段：' + room + '（' + frag[room].length + ' 个多边形）', 'ok');
+}
+
+function pickExisting(){ $('inpExisting').click(); }
+
+async function readExisting(file){
+  try{
+    const obj = JSON.parse(await file.text());
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)){
+      toast('不是合法的 seat-zones.json（顶层应为 {教室名: [多边形...]}）', 'err');
+      return;
+    }
+    S.existing = obj;
+    const rooms = Object.keys(obj);
+    const nPoly = rooms.reduce((a, r) => a + (Array.isArray(obj[r]) ? obj[r].length : 0), 0);
+    $('existingInfo').textContent = '已读取 ' + file.name + '：' + rooms.length + ' 间教室 / ' + nPoly + ' 个区域。' +
+      (rooms.includes(roomName()) ? '本教室已有 ' + (obj[roomName()] || []).length + ' 个区域。' : '本教室还不在里面。');
+    toast('已读取 ' + rooms.length + ' 间教室', 'ok');
+    updateAll();
+  }catch(e){
+    toast('读取失败：' + (e && e.message ? e.message : e), 'err');
+  }
+}
+
+function loadExistingRoom(){
+  if (!S.existing) return;
+  const room = roomName();
+  const polys = S.existing[room];
+  if (!Array.isArray(polys) || !polys.length){ toast('现有 JSON 里没有「' + room + '」的区域', 'warn'); return; }
+  const bad = polys.filter(p => !Array.isArray(p) || p.length < 3).length;
+  S.polys = polys.filter(p => Array.isArray(p) && p.length >= 3)
+                 .map(p => p.map(v => [Math.round(Number(v[0]) || 0), Math.round(Number(v[1]) || 0)]));
+  S.cur = [];
+  draw(); updateAll();
+  toast('已载入「' + room + '」的 ' + S.polys.length + ' 个区域' + (bad ? '（跳过 ' + bad + ' 个非法多边形）' : ''), 'ok');
+}
+
+function mergeAndExport(){
+  if (!S.existing) return;
+  const room = roomName();
+  if (!room || !S.polys.length){ toast('先填教室名并画至少 1 个区域', 'warn'); return; }
+  const merged = {};
+  Object.keys(S.existing).forEach(k => { merged[k] = S.existing[k]; });
+  merged[room] = S.polys.map(p => p.map(v => [Math.round(v[0]), Math.round(v[1])]));
+  downloadJson('seat-zones.json', merged);
+  const rooms = Object.keys(merged);
+  $('existingInfo').textContent = '合并结果：' + rooms.length + ' 间教室（本文教室「' + room + '」已覆盖为 ' +
+    merged[room].length + ' 个区域）';
+  toast('已导出合并后的 seat-zones.json（' + rooms.length + ' 间）—— 请替换 data/seat-zones.json', 'ok');
+}
+
+async function copyText(text, label){
+  if (!text){ toast('没有内容可复制', 'warn'); return; }
+  try{
+    await navigator.clipboard.writeText(text);
+    toast('已复制' + (label || ''), 'ok');
+  }catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast('已复制' + (label || ''), 'ok'); }
+    catch(err){ toast('复制失败，请手动选中文本', 'warn'); }
+    ta.remove();
+  }
+}
+
+/* ============================== 事件 ============================== */
+$('btnOpenImg').onclick = openImageFs;
+$('btnOpenDir').onclick = openDir;
+$('inpImg').onchange = (e) => { if (e.target.files[0]) loadImageFile(e.target.files[0]); };
+$('inpExisting').onchange = (e) => { if (e.target.files[0]) readExisting(e.target.files[0]); };
+$('btnPickExisting').onclick = pickExisting;
+$('btnLoadRoom').onclick = loadExistingRoom;
+$('btnMerge').onclick = mergeAndExport;
+$('btnExport').onclick = exportFragment;
+$('btnClose').onclick = closePolygon;
+$('btnUndoV').onclick = popVertex;
+$('btnClearCur').onclick = clearCur;
+$('btnDelLast').onclick = () => { if (S.polys.length){ delPoly(S.polys.length - 1); } };
+$('btnDelAll').onclick = () => {
+  if (!S.polys.length) return;
+  S.polys = []; S.cur = []; draw(); updateAll();
+};
+$('btnCopy').onclick = () => copyText($('out').value, '本教室 JSON');
+$('btnCopyAll').onclick = () => copyText(S.mergedText || '', '合并结果');
+
+$('room').oninput = () => { updateAll(); };
+
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 0) addVertex(e);
+  else if (e.button === 2){ e.preventDefault(); popVertex(); }
+});
+canvas.addEventListener('dblclick', (e) => {
+  e.preventDefault();
+  // 双击的第一下、第二下各自加过点，先退掉重合的重复点
+  if (S.cur.length >= 2){
+    const a = S.cur[S.cur.length - 1], b = S.cur[S.cur.length - 2];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 4) S.cur.pop();
+  }
+  closePolygon();
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('mousemove', (e) => {
+  if (!S.img) return;
+  const p = canvasPos(e);
+  $('cursor').textContent = 'x=' + Math.round(p.x) + '  y=' + Math.round(p.y) +
+    '　|　当前多边形 ' + S.cur.length + ' 点，已闭合 ' + S.polys.length + ' 个';
+});
+
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'Enter'){ e.preventDefault(); closePolygon(); }
+  else if (e.key === 'Backspace'){ e.preventDefault(); popVertex(); }
+  else if (e.key === 'Escape'){ e.preventDefault(); clearCur(); }
+});
+
+window.addEventListener('resize', () => { layout(); draw(); });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  if (/\.json$/i.test(f.name)) readExisting(f);
+  else if (isImage(f.name)) loadImageFile(f);
+});
+
+updateAll();
+</script>
+</body>
+</html>

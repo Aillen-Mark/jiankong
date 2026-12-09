@@ -1,0 +1,13 @@
+[Unit]
+Description=Camera Hub (RTSP -> MJPEG)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt
+ExecStart=/usr/bin/python3 -u /opt/camera_hub.py --config /opt/cameras.json --port 9800
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

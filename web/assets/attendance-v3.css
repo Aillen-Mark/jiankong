@@ -1,0 +1,156 @@
+/* ==========================================================================
+   课堂出勤 v3 · 样式（av3- 前缀，与 av-/at-/fx-/style.css 无交叉）
+   基准：web/attendance-v3-prototype.html
+   口径：没有应到人数就只显示人数，不出现百分比；四种「没有数」的状态分开画
+   ========================================================================== */
+
+.av3 { --ink:#0c2333; --ink2:#16364e; --sub:#5b6b7a; --line:#e3ebf3; --line2:#eef3f8;
+  --bg:#f2f6fa; --card:#fff; --blue:#1a6fb5; --blue-d:#0c5a95; --blue-s:#e6f0fa;
+  --teal:#12a08f; --ok:#17764a; --warn:#8a6100; --bad:#a5342f;
+  --r1:#c4473f; --r2:#e59a4c; --r3:#f2d590; --r4:#a6d8c9; --r5:#2e9a84; --na:#eef2f6;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color:var(--ink); font-size:13px; line-height:1.5;
+}
+.av3 * { box-sizing:border-box; }
+.av3 .num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+
+/* 子导航 */
+.av3-subnav { display:flex; gap:2px; align-items:center; background:#fff; border:1px solid var(--line);
+  border-radius:10px; padding:3px; margin-bottom:12px; }
+.av3-subnav a { padding:6px 14px; border-radius:7px; font-size:12.5px; color:var(--sub); text-decoration:none; cursor:pointer; }
+.av3-subnav a:hover { background:#f4f9fe; color:var(--blue); }
+.av3-subnav a.on { background:var(--blue); color:#fff; font-weight:600; }
+.av3-subnav .sp { margin-left:auto; padding-right:6px; font-size:11.5px; color:#8796a5; }
+
+/* 筛选条 */
+.av3-bar { display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap; }
+.av3-crumb { font-size:16px; font-weight:600; display:flex; gap:8px; align-items:center; margin-right:auto; }
+.av3-crumb a { color:var(--blue); text-decoration:none; font-weight:500; cursor:pointer; }
+.av3-crumb i { color:#9aa8b6; font-style:normal; }
+.av3-seg { display:flex; background:#fff; border:1px solid var(--line); border-radius:8px; padding:2px; }
+.av3-seg span { padding:4px 12px; border-radius:6px; font-size:12px; color:var(--sub); cursor:pointer; }
+.av3-seg span.on { background:var(--blue); color:#fff; }
+.av3-sel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:5px 11px; font-size:12px; color:var(--ink2); }
+.av3-basis { font-size:11.5px; color:var(--sub); background:#fff; border:1px dashed #b9c7d6; border-radius:8px; padding:4px 9px; }
+.av3-basis b { color:var(--ink); }
+
+/* 卡片 */
+.av3-card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+.av3-card h3 { margin:0 0 4px; font-size:14px; }
+.av3-card .hint { font-size:11.5px; color:var(--sub); margin:0 0 10px; line-height:1.55; }
+.av3-grid { display:grid; gap:14px; }
+
+/* 头部结论 */
+.av3-hero { display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:14px; margin-bottom:14px; }
+.av3-hero .main { display:flex; align-items:flex-end; gap:18px; }
+.av3-big { font-size:52px; line-height:1; font-weight:700; letter-spacing:-1px; }
+.av3-big small { font-size:22px; font-weight:600; }
+.av3-big.na { color:#b4bfca; }
+.av3-lab { font-size:12px; color:var(--sub); }
+.av3-mid { font-size:30px; font-weight:700; line-height:1.1; margin-top:6px; }
+.av3-foot { font-size:11.5px; color:var(--sub); margin-top:6px; line-height:1.6; }
+.av3-delta { font-size:12px; padding:2px 8px; border-radius:999px; background:#e8f3ee; color:var(--ok); display:inline-block; margin-bottom:6px; }
+.av3-delta.down { background:#fbeaea; color:var(--bad); }
+.av3-delta.na { background:#f1f4f7; color:var(--sub); }
+
+/* 图例 / 胶囊 */
+.av3-legend { display:flex; gap:10px; font-size:11px; color:var(--sub); align-items:center; flex-wrap:wrap; }
+.av3-legend i { display:inline-block; width:13px; height:9px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+.av3-pill { font-size:11px; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+.p-bad { background:#fbeaea; color:var(--bad); }
+.p-warn { background:#fbf2dc; color:var(--warn); }
+.p-ok { background:#e8f3ee; color:var(--ok); }
+.p-na { background:var(--na); color:var(--sub); }
+.p-blue { background:var(--blue-s); color:var(--blue-d); }
+
+/* 列表 */
+.av3-list { display:flex; flex-direction:column; }
+.av3-row { display:grid; align-items:center; gap:10px; padding:7px 4px; border-bottom:1px solid var(--line); cursor:pointer; }
+.av3-row:hover { background:#f6f9fc; }
+.av3-row:last-child { border-bottom:0; }
+.av3-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.av3-sub { font-size:11.5px; color:var(--sub); }
+
+/* 表格（今日矩阵） */
+.av3-mx { border-collapse:separate; border-spacing:3px; width:100%; }
+.av3-mx th { font-size:11px; color:var(--sub); font-weight:500; padding:2px 3px; text-align:center; white-space:nowrap; }
+.av3-mx th.rn { text-align:left; color:var(--ink); font-weight:500; width:112px; font-size:12px; }
+.av3-mx td { height:23px; border-radius:5px; text-align:center; font-size:12px; font-family:var(--mono); }
+.av3-mx td.bl { font-size:11.5px; color:var(--sub); text-align:left; background:none; height:auto; padding-top:7px; }
+.c-wait { border:1px dashed #c9d5e1; background:#fff; }
+.c-none { background:#f4f6f8; color:#b4bfca; }
+.c-fail { background:#fff; border:1.5px solid var(--bad); color:var(--bad); }
+.c-free { background:repeating-linear-gradient(45deg,#e9eff5 0 4px,#f7f9fb 4px 8px); color:var(--ink2); }
+.av3-mxwrap { max-height:calc(100vh - 250px); overflow:auto; border-radius:6px; scrollbar-width:thin; }
+.av3-mx thead th { position:sticky; top:0; background:var(--card); z-index:3; padding-top:5px; }
+
+/* 抽屉 */
+.av3-mask { position:fixed; inset:0; background:rgba(12,35,51,.35); z-index:80; }
+.av3-drawer { position:fixed; top:0; right:0; bottom:0; width:640px; max-width:96vw; background:#fff;
+  box-shadow:-8px 0 24px rgba(0,0,0,.14); padding:18px 22px 24px; overflow:auto; z-index:81; }
+.av3-drawer h2 { margin:0; font-size:17px; }
+.av3-close { position:absolute; right:18px; top:10px; font-size:26px; line-height:1; color:var(--sub); cursor:pointer; }
+.av3-ev { margin:12px 0; border-radius:8px; overflow:hidden; background:#1b2833; position:relative; min-height:120px; display:grid; place-items:center; }
+.av3-ev img { display:block; width:100%; height:auto; }
+.av3-ev .ph { color:#8fb0c4; font-size:12px; padding:30px 12px; text-align:center; line-height:1.8; }
+.av3-ev .cap { position:absolute; left:10px; bottom:8px; font-size:11px; color:#fff; background:rgba(0,0,0,.45); padding:2px 8px; border-radius:4px; }
+.av3-kv { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; margin:12px 0; }
+.av3-kv div { background:var(--bg); border-radius:8px; padding:9px 11px; }
+.av3-kv b { display:block; font-size:24px; font-family:var(--mono); line-height:1.2; }
+.av3-tb { width:100%; border-collapse:collapse; font-size:12.5px; }
+.av3-tb td { padding:6px 4px; border-bottom:1px solid var(--line); }
+.av3-tb td:first-child { color:var(--sub); width:110px; }
+.av3-btn { display:inline-block; padding:6px 13px; border-radius:8px; border:1px solid var(--line); font-size:12.5px; margin-right:8px; background:#fff; cursor:pointer; }
+.av3-btn.pri { background:var(--blue); color:#fff; border-color:var(--blue); }
+.av3-note { font-size:11.5px; color:var(--sub); background:var(--bg); border-radius:8px; padding:8px 11px; margin-top:10px; line-height:1.6; }
+
+/* 空态 */
+.av3-empty { padding:26px 12px; text-align:center; color:var(--sub); font-size:12.5px; line-height:1.9; }
+.av3-empty b { display:block; color:var(--ink2); font-size:13.5px; margin-bottom:4px; }
+.av3-loading { padding:30px; text-align:center; color:var(--sub); font-size:12.5px; }
+.av3-err { margin:0 0 12px; padding:9px 12px; border-radius:8px; background:#fbeaea; color:var(--bad); font-size:12.5px; }
+
+/* 数据质量 */
+.av3-q { display:grid; gap:8px; }
+.av3-q .av3-row { grid-template-columns:140px 1fr 120px; cursor:default; }
+.av3-q .bar { height:9px; border-radius:5px; background:#eef2f6; overflow:hidden; }
+.av3-q .bar i { display:block; height:100%; border-radius:5px; background:var(--r5); }
+
+/* 漏斗链路条与搜索/表单控件 */
+.av3-funnel { display:flex; align-items:center; gap:8px; background:linear-gradient(90deg,#f0f6fc,#f8fbfd);
+  border:1px solid #d5e4f2; border-radius:9px; padding:7px 13px; margin-bottom:12px; font-size:12px; flex-wrap:wrap; }
+.av3-funnel .step { display:inline-flex; align-items:center; gap:5px; color:var(--ink2); font-weight:500; }
+.av3-funnel .step b { background:var(--blue); color:#fff; border-radius:999px; width:17px; height:17px;
+  display:inline-grid; place-items:center; font-size:10.5px; font-weight:600; }
+.av3-funnel .arr { color:#94a7b8; font-size:12px; }
+.av3-funnel .ext { margin-left:auto; color:var(--blue); text-decoration:none; font-weight:600; cursor:pointer; }
+.av3-funnel .ext:hover { text-decoration:underline; }
+
+.av3-input { background:#fff; border:1px solid var(--line); border-radius:7px; padding:5px 10px;
+  font-size:12px; color:var(--ink); outline:none; min-width:190px; }
+.av3-input:focus { border-color:var(--blue); box-shadow:0 0 0 2px rgba(26,111,181,.12); }
+
+.av3-dtb { width:100%; border-collapse:collapse; font-size:12.5px; }
+.av3-dtb th { text-align:left; font-size:11.5px; color:var(--sub); font-weight:600; padding:8px 8px;
+  border-bottom:2px solid var(--line); background:#f9fbfd; position:sticky; top:0; z-index:2; }
+.av3-dtb td { padding:7px 8px; border-bottom:1px solid var(--line2); vertical-align:middle; }
+.av3-dtb tr:hover td { background:#f5f9fd; }
+
+.av3-tb tr.samp-row { cursor:pointer; transition:background .15s; }
+.av3-tb tr.samp-row:hover td { background:#f0f7fe; }
+.av3-tb tr.samp-row.on td { background:#e6f0fa; font-weight:600; }
+
+.av3-mx td.clickable { cursor:pointer; transition:transform .1s, box-shadow .1s; }
+.av3-mx td.clickable:hover { transform:scale(1.07); box-shadow:0 2px 6px rgba(12,35,51,.18); z-index:2; position:relative; }
+
+@media (max-width:1500px) {
+  .av3-hero { grid-template-columns:1.3fr 1fr 1fr 1fr; }
+  .av3-big { font-size:44px; }
+  .av3-card { padding:11px 13px; }
+  .av3-mx th.rn { width:96px; }
+  .av3-mx td { height:21px; font-size:11.5px; }
+}
+@media (max-width:1280px) {
+  .av3-hero { grid-template-columns:1fr 1fr; }
+  .av3-mxwrap { max-height:none; }
+}

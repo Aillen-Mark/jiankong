@@ -1,0 +1,12 @@
+[Unit]
+Description=Run listening state worker every 25 minutes
+
+[Timer]
+OnBootSec=8min
+OnUnitActiveSec=25min
+AccuracySec=2min
+# 一节课 45 分钟，25 分钟采一次 -> 每节课约采到 1~2 个时间点
+Persistent=true
+
+[Install]
+WantedBy=timers.target

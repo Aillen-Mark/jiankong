@@ -1,0 +1,11 @@
+50 23 * * * /opt/face/python/bin/python3 /opt/reid-web/tools/archive_attendance.py >> /opt/reid-web/data/attendance-archive/archive.log 2>&1
+30 12 * * * /opt/face/python/bin/python3 /opt/reid-web/tools/archive_attendance.py >> /opt/reid-web/data/attendance-archive/archive.log 2>&1
+0 8,10,12,14,16,18,20 * * * cd /opt/reid-web && /usr/bin/nice -n 12 /opt/face/python/bin/python3 tools/attendance_sweep.py --root /opt/reid-web --model /opt/reid-web/data/models/head_best_1280.onnx --input-size 1280 --hub http://<SERVER_HOST>:9800 --once >> /opt/reid-web/data/attendance/sweep.log 2>&1
+*/10 14-16 * * * cd /opt/reid-web && /usr/bin/nice -n 12 /opt/face/python/bin/python3 tools/attendance_sweep.py --root /opt/reid-web --model /opt/reid-web/data/models/head_best_1280.onnx --input-size 1280 --rooms 明德楼312 --hub http://<SERVER_HOST>:9800 --once --save-raw >> /opt/reid-web/data/attendance/collect_train.log 2>&1
+# attendance-capture-v1
+5,35 8-19 * * * cd /opt/reid-web && /usr/bin/nice -n 15 /opt/face/python/bin/python3 tools/capture_frames.py --root /opt/reid-web --once >> /opt/reid-web/data/training/capture.log 2>&1
+# attendance-emptyref-v1
+0 22 * * * cd /opt/reid-web && /usr/bin/nice -n 15 /opt/face/python/bin/python3 tools/capture_frames.py --root /opt/reid-web --out /opt/reid-web/data/training/empty-ref --once --max-per-day 60 >> /opt/reid-web/data/training/empty-ref.log 2>&1
+*/5 7-22 * * * cd /opt/reid-web && /opt/face/python/bin/python3 tools/sync_period_samples.py --root /opt/reid-web --date $(date +\%F) --sync >> /opt/reid-web/data/attendance/sync.log 2>&1
+30 7 * * * cd /opt/reid-web && /opt/face/python/bin/python3 tools/sync_period_samples.py --root /opt/reid-web --date $(date +\%F) --plan >> /opt/reid-web/data/attendance/plan.log 2>&1
+*/10 8-21 * * * cd /opt/reid-web && /usr/bin/nice -n 12 /opt/head-train/venv/bin/python3 tools/behavior_worker.py --root /opt/reid-web --once --all-rooms --max-rooms 6 >> /opt/reid-web/data/behavior/worker.log 2>&1

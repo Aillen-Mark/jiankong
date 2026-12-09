@@ -1,0 +1,14 @@
+[Unit]
+Description=Classroom Listening State Worker (听课状态采集)
+After=network-online.target camera-hub.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/reid-web
+Environment=CAM_HUB=http://127.0.0.1:9800
+ExecStart=/opt/reid-web/tools/run_state_worker.sh
+# 优先级低于计数与取流：状态分析可以慢，不能抢出勤计数的 CPU
+Nice=12
+CPUWeight=40
+TimeoutStartSec=600

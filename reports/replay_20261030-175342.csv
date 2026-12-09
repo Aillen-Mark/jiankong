@@ -1,0 +1,4 @@
+image,w,h,count,raw,ms,boxes,score,status
+01_front_realtime.jpg,1920,1080,2,2,4940.73,2,0.596,ok
+02_right_half.jpg,960,1080,0,0,3032.43,0,0.0,ok
+03_blank.jpg,1920,1080,0,0,2903.97,0,0.0,ok

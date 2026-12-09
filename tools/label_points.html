@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人头点标注 · 课堂出勤统计</title>
+<style>
+  :root{
+    --bg:#12151a; --bg2:#191d24; --line:#2a3039; --fg:#e6e9ee; --dim:#8b95a5;
+    --accent:#3d8bfd; --ok:#2fbf71; --warn:#e8a33d; --err:#e5534b; --point:#ff5d3b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg); color:var(--fg); overflow:hidden;
+    font:14px/1.5 "Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    display:flex; flex-direction:column;
+  }
+  header{
+    display:flex; align-items:center; gap:14px; padding:8px 14px;
+    background:var(--bg2); border-bottom:1px solid var(--line); flex:0 0 auto;
+    flex-wrap:wrap;
+  }
+  .brand{font-weight:700; letter-spacing:.5px; color:#fff}
+  .meta{display:flex; align-items:center; gap:10px; color:var(--dim); font-size:13px;
+    font-variant-numeric:tabular-nums; min-width:0}
+  .meta b{color:var(--fg); font-weight:600}
+  #fileName{max-width:42vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#fff}
+  .tag{font-size:12px; padding:1px 7px; border-radius:10px; border:1px solid var(--line)}
+  .tag.warn{color:#1b1b1b; background:var(--warn); border-color:var(--warn); font-weight:600}
+  .tag.info{color:#0d1b2a; background:#6fb3ff; border-color:#6fb3ff}
+  .tag.ok{color:#06230f; background:var(--ok); border-color:var(--ok)}
+  .hidden{display:none !important}
+  .spacer{flex:1 1 auto}
+  .actions{display:flex; gap:8px; flex-wrap:wrap}
+  button{
+    background:#232a33; color:var(--fg); border:1px solid var(--line); border-radius:6px;
+    padding:6px 11px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+  button:hover{background:#2c343f; border-color:#3a4451}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{background:#2f7bea}
+  input[type=number],input[type=text],select{
+    background:#0e1116; color:var(--fg); border:1px solid var(--line); border-radius:6px;
+    padding:5px 8px; font-family:inherit; font-size:13px;
+  }
+  main{flex:1 1 auto; display:flex; min-height:0}
+  #stage{flex:1 1 auto; position:relative; min-width:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 50% 40%, #1a1f27 0%, #0e1116 100%); overflow:hidden}
+  canvas{display:block; touch-action:none; cursor:crosshair}
+  #sidebar{
+    flex:0 0 250px; border-left:1px solid var(--line); background:var(--bg2);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  #sidebar h2{margin:0; padding:8px 12px; font-size:12px; letter-spacing:1px; color:var(--dim);
+    text-transform:uppercase; border-bottom:1px solid var(--line); font-weight:600}
+  #list{overflow:auto; flex:1 1 auto}
+  #list .item{
+    display:flex; gap:6px; justify-content:space-between; padding:5px 12px; cursor:pointer;
+    border-bottom:1px solid #1e232b; font-size:12.5px; color:var(--dim);
+  }
+  #list .item .nm{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  #list .item .n{font-variant-numeric:tabular-nums; flex:0 0 auto}
+  #list .item:hover{background:#222933}
+  #list .item.active{background:#1d2c44; color:#fff}
+  #list .item.done .n{color:var(--ok)}
+  #list .item.pre .nm::after{content:" ·预"; color:var(--warn)}
+  footer{
+    flex:0 0 auto; display:flex; gap:14px; align-items:center; padding:6px 14px;
+    background:var(--bg2); border-top:1px solid var(--line); color:var(--dim); font-size:12.5px;
+    flex-wrap:wrap;
+  }
+  footer kbd{background:#0e1116; border:1px solid var(--line); border-radius:4px; padding:0 5px;
+    font-family:Consolas,monospace; color:#cbd5e1; font-size:11.5px}
+  .nav{display:flex; gap:6px; align-items:center}
+  #picker{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(10,13,17,.92); z-index:20; padding:24px;
+  }
+  #picker .box{
+    max-width:760px; width:100%; background:#171b22; border:1px solid var(--line);
+    border-radius:12px; padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.55);
+  }
+  #picker h1{margin:0 0 6px; font-size:19px}
+  #picker p{margin:6px 0 16px; color:var(--dim); font-size:13px}
+  .row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; align-items:center}
+  .row .lab{flex:0 0 96px; color:var(--dim); font-size:13px}
+  .fileinput{display:none}
+  #toast{
+    position:fixed; left:50%; bottom:64px; transform:translateX(-50%);
+    background:#0b0e13; border:1px solid var(--line); color:#fff; padding:9px 16px;
+    border-radius:8px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .18s;
+    z-index:50; max-width:80vw; text-align:center;
+  }
+  #toast.show{opacity:1}
+  #toast.err{border-color:var(--err); color:#ffd7d4}
+  #toast.ok{border-color:var(--ok); color:#d6ffe6}
+  #toast.warn{border-color:var(--warn); color:#ffeccc}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">人头点标注</div>
+  <div class="meta">
+    <span id="fileName">未加载图片</span>
+    <span>·</span>
+    <span id="progress">第 0/0 张</span>
+    <span>·</span>
+    <span id="pointCount">0 点</span>
+    <span id="tagPre" class="tag warn hidden">预标未核对</span>
+    <span id="tagDirty" class="tag info hidden">未保存</span>
+    <span id="tagMode" class="tag hidden">只读：保存将下载 JSON</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button id="btnPick">选目录…</button>
+    <button id="btnSave" class="primary">保存 (S)</button>
+    <button id="btnSaveAll">全部保存</button>
+  </div>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="picker">
+      <div class="box">
+        <h1>先选两个目录</h1>
+        <p>坐标写的是<b>原图像素</b>；保存时 <code>prelabel</code> 自动改为 false，<code>count</code> 自动等于点数。
+           也可以直接把图片和 labels 文件夹一起拖进这个页面。</p>
+        <div class="row">
+          <span class="lab">抓拍图目录</span>
+          <button id="btnImgFs">选图片目录（可写模式，Chrome）</button>
+          <button id="btnImgInput">兼容模式（只读）</button>
+        </div>
+        <div class="row">
+          <span class="lab">labels 目录</span>
+          <button id="btnLabFs">选 labels 目录（可写模式，Chrome）</button>
+          <button id="btnLabInput">兼容模式（只读）</button>
+        </div>
+        <div class="row" style="margin-bottom:0">
+          <span class="lab"></span>
+          <button id="btnStart" class="primary">开始标注</button>
+        </div>
+        <p style="margin-top:14px;margin-bottom:0;font-size:12.5px">
+          提示：Chrome / Edge 用「可写模式」能直接写回 JSON；其它浏览器或 file:// 受限时用「兼容模式」，
+          保存会下载 JSON 文件，需要你放回 labels 目录。两种模式可以同时用。
+        </p>
+      </div>
+    </div>
+  </div>
+  <div id="sidebar">
+    <h2>图片列表</h2>
+    <div id="list"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="nav">
+    <button id="btnPrev">← 上一张</button>
+    <button id="btnNext">下一张 →</button>
+    <span>跳到</span>
+    <input id="jump" type="number" min="1" value="1" style="width:74px">
+    <button id="btnJump">跳转</button>
+    <button id="btnUndo">删最后一点</button>
+  </div>
+  <div class="spacer"></div>
+  <div>
+    <kbd>左键</kbd> 加点 · <kbd>右键</kbd> 删除最近点 · <kbd>←</kbd><kbd>→</kbd> 翻页 ·
+    <kbd>S</kbd> 保存 · <kbd>D</kbd> 删最后一点
+  </div>
+</footer>
+
+<input id="inpImages" class="fileinput" type="file" webkitdirectory directory multiple accept="image/*">
+<input id="inpLabels" class="fileinput" type="file" webkitdirectory directory multiple accept=".json,application/json">
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   状态
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const IMG_EXT = /\.(jpe?g|png|bmp|webp)$/i;
+
+const S = {
+  images: [],            // [{name, handle?, file?}]
+  labels: new Map(),     // stem -> {points:[[x,y]], prelabel, count, updatedAt}
+  dirty: new Set(),      // stem
+  idx: 0,
+  img: null, w: 0, h: 0, scale: 1,
+  labelsDir: null,       // FileSystemDirectoryHandle（可写）
+  objUrl: null,
+  ready: false
+};
+
+const canvas = $('cv');
+const ctx = canvas.getContext('2d');
+
+/* ============================================================
+   小工具
+   ============================================================ */
+function ext(name){ const i = name.lastIndexOf('.'); return i < 0 ? '' : name.slice(i); }
+function stripExt(name){ const i = name.lastIndexOf('.'); return i < 0 ? name : name.slice(0, i); }
+function isImage(name){ return IMG_EXT.test(name); }
+
+let toastTimer = null;
+function toast(msg, kind){
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'show ' + (kind || '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3000);
+}
+
+function nowIso(){
+  const d = new Date();
+  const p = (n, l) => String(n).padStart(l || 2, '0');
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? '+' : '-';
+  const oh = p(Math.floor(Math.abs(off) / 60)), om = p(Math.abs(off) % 60);
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' +
+         p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) +
+         sign + oh + ':' + om;
+}
+
+function labelOf(name){ return S.labels.get(stripExt(name)) || null; }
+
+function currentPoints(){
+  const lab = labelOf(S.images[S.idx] ? S.images[S.idx].name : '');
+  return lab ? lab.points : [];
+}
+
+function ensureLabel(name){
+  const stem = stripExt(name);
+  let lab = S.labels.get(stem);
+  if (!lab){ lab = { points: [], prelabel: false, count: 0, updatedAt: null }; S.labels.set(stem, lab); }
+  if (!Array.isArray(lab.points)) lab.points = [];
+  return lab;
+}
+
+/* ============================================================
+   目录载入
+   ============================================================ */
+async function openImageDirFs(){
+  if (!window.showDirectoryPicker){
+    toast('该浏览器不支持目录选择 API，请用「兼容模式」或拖拽', 'warn');
+    return;
+  }
+  try{
+    const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    const list = [];
+    for await (const entry of dir.values()){
+      if (entry.kind !== 'file' || !isImage(entry.name)) continue;
+      list.push({ name: entry.name, handle: entry, file: null });
+    }
+    if (!list.length){ toast('这个目录里没有图片', 'warn'); return; }
+    setImages(list);
+    toast('已载入 ' + list.length + ' 张图片', 'ok');
+  }catch(e){
+    if (e && e.name === 'AbortError') return;
+    toast('打开目录失败：' + (e && e.message ? e.message : e) + '（改用兼容模式）', 'err');
+  }
+}
+
+async function openLabelsDirFs(){
+  if (!window.showDirectoryPicker){
+    toast('该浏览器不支持目录选择 API，请用「兼容模式」', 'warn');
+    return;
+  }
+  try{
+    const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    S.labelsDir = dir;
+    await readLabelsFromHandle(dir);
+    updateModeTag();
+    toast('labels 目录已连接，可直接写回 JSON', 'ok');
+  }catch(e){
+    if (e && e.name === 'AbortError') return;
+    toast('打开 labels 目录失败：' + (e && e.message ? e.message : e), 'err');
+  }
+}
+
+async function readLabelsFromHandle(dir){
+  let n = 0;
+  for await (const entry of dir.values()){
+    if (entry.kind !== 'file' || !/\.json$/i.test(entry.name)) continue;
+    try{
+      const file = await entry.getFile();
+      const text = await file.text();
+      if (ingestLabelJson(text, file.name)) n++;
+    }catch(e){ /* 跳过坏文件 */ }
+  }
+  refreshSidebar();
+  updateHeader();
+  return n;
+}
+
+function ingestLabelJson(text, nameHint){
+  let obj;
+  try{ obj = JSON.parse(text); }catch(e){ return false; }
+  if (!obj || typeof obj !== 'object') return false;
+  let stem = nameHint ? stripExt(nameHint) : '';
+  if (obj.image) stem = stripExt(String(obj.image));
+  if (!stem) return false;
+  const pts = Array.isArray(obj.points) ? obj.points
+      .filter(p => Array.isArray(p) && p.length >= 2)
+      .map(p => [Number(p[0]) || 0, Number(p[1]) || 0]) : [];
+  const pre = obj.prelabel === true;
+  S.labels.set(stem, {
+    points: pts,
+    prelabel: pre,
+    count: (obj.count === undefined || obj.count === null) ? pts.length : Number(obj.count),
+    updatedAt: obj.updatedAt || null
+  });
+  if (typeof obj.count === 'number' && pts.length && obj.count !== pts.length){
+    toast(stripExt(stem) + ' 的 count 与点数不一致，已按点数显示', 'warn');
+  }
+  return true;
+}
+
+async function readImagesFromFileList(files){
+  const list = [];
+  for (const f of files){
+    const rel = f.webkitRelativePath || f.name;
+    if (!isImage(f.name)) continue;
+    list.push({ name: f.name, rel: rel, file: f, handle: null });
+  }
+  if (!list.length){ toast('没有找到图片文件', 'warn'); return; }
+  setImages(list);
+  toast('已载入 ' + list.length + ' 张图片（兼容模式）', 'ok');
+}
+
+async function readLabelsFromFileList(files){
+  let n = 0;
+  for (const f of files){
+    if (!/\.json$/i.test(f.name)) continue;
+    try{ if (ingestLabelJson(await f.text(), f.name)) n++; }catch(e){}
+  }
+  refreshSidebar(); updateHeader(); updateModeTag();
+  toast('已读入 ' + n + ' 个标注（兼容模式：保存将下载 JSON）', n ? 'ok' : 'warn');
+}
+
+/* ============================================================
+   图片集合 / 渲染
+   ============================================================ */
+function setImages(list){
+  list.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+  S.images = list;
+  S.idx = 0;
+  S.ready = true;
+  refreshSidebar();
+  loadCurrent();
+  hidePicker();
+}
+
+function hidePicker(){ $('picker').classList.add('hidden'); }
+function showPicker(){ $('picker').classList.remove('hidden'); }
+
+function refreshSidebar(){
+  const box = $('list');
+  const frag = document.createDocumentFragment();
+  S.images.forEach((it, i) => {
+    const lab = labelOf(it.name);
+    const div = document.createElement('div');
+    div.className = 'item' + (i === S.idx ? ' active' : '') +
+                    (lab ? ' done' : '') + (lab && lab.prelabel ? ' pre' : '');
+    const nm = document.createElement('span');
+    nm.className = 'nm'; nm.textContent = it.name; nm.title = it.name;
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = lab ? String(lab.points.length) : (S.dirty.has(stripExt(it.name)) ? '改' : '-');
+    div.appendChild(nm); div.appendChild(n);
+    div.onclick = () => { S.idx = i; loadCurrent(); };
+    frag.appendChild(div);
+  });
+  box.innerHTML = '';
+  box.appendChild(frag);
+  const active = box.querySelector('.item.active');
+  if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+}
+
+async function loadCurrent(){
+  if (!S.images.length){ return; }
+  const item = S.images[S.idx];
+  try{
+    if (!item.file){
+      if (item.handle){ item.file = await item.handle.getFile(); }
+      else { throw new Error('没有可读的文件句柄'); }
+    }
+  }catch(e){
+    toast('读取图片失败：' + (e && e.message ? e.message : e), 'err');
+    return;
+  }
+  const url = URL.createObjectURL(item.file);
+  if (S.objUrl) URL.revokeObjectURL(S.objUrl);
+  S.objUrl = url;
+  await new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => { S.img = im; S.w = im.naturalWidth; S.h = im.naturalHeight; resolve(); };
+    im.onerror = () => { toast('图片解码失败：' + item.name, 'err'); resolve(); };
+    im.src = url;
+  });
+  layout();
+  draw();
+  updateHeader();
+  refreshSidebar();
+}
+
+function layout(){
+  const stage = $('stage');
+  const cw = Math.max(80, stage.clientWidth - 16);
+  const ch = Math.max(80, stage.clientHeight - 16);
+  if (!S.w || !S.h){ return; }
+  S.scale = Math.min(cw / S.w, ch / S.h);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(S.w * S.scale * dpr);
+  canvas.height = Math.round(S.h * S.scale * dpr);
+  canvas.style.width = Math.round(S.w * S.scale) + 'px';
+  canvas.style.height = Math.round(S.h * S.scale) + 'px';
+}
+
+function draw(){
+  if (!S.img) return;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(S.scale * dpr, 0, 0, S.scale * dpr, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(S.img, 0, 0, S.w, S.h);
+
+  const px = 1 / S.scale;               // 一个屏幕像素对应的原图长度
+  const pts = currentPoints();
+  const lab = labelOf(S.images[S.idx].name);
+  const isPre = !!(lab && lab.prelabel);
+
+  ctx.lineWidth = 1.6 * px;
+  pts.forEach((p, i) => {
+    const [x, y] = p;
+    ctx.beginPath();
+    ctx.arc(x, y, 6 * px, 0, Math.PI * 2);
+    ctx.fillStyle = isPre ? 'rgba(232,163,61,0.22)' : 'rgba(255,93,59,0.22)';
+    ctx.fill();
+    ctx.strokeStyle = isPre ? 'rgba(232,163,61,0.95)' : 'rgba(255,93,59,0.95)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x - 9 * px, y); ctx.lineTo(x - 3 * px, y);
+    ctx.moveTo(x + 3 * px, y); ctx.lineTo(x + 9 * px, y);
+    ctx.moveTo(x, y - 9 * px); ctx.lineTo(x, y - 3 * px);
+    ctx.moveTo(x, y + 3 * px); ctx.lineTo(x, y + 9 * px);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 1.1 * px;
+    ctx.stroke();
+    ctx.lineWidth = 1.6 * px;
+
+    if (pts.length <= 120){
+      ctx.font = (11 * px) + 'px Consolas, monospace';
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      const t = String(i + 1);
+      const tw = ctx.measureText(t).width;
+      ctx.fillRect(x + 6 * px, y - 14 * px, tw + 4 * px, 13 * px);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(t, x + 8 * px, y - 4 * px);
+    }
+  });
+}
+
+function updateHeader(){
+  const it = S.images[S.idx];
+  $('fileName').textContent = it ? it.name : '未加载图片';
+  $('fileName').title = it ? it.name : '';
+  $('progress').textContent = '第 ' + (S.images.length ? S.idx + 1 : 0) + '/' + S.images.length + ' 张';
+  const pts = currentPoints();
+  $('pointCount').textContent = pts.length + ' 点';
+  const lab = it ? labelOf(it.name) : null;
+  const dirty = it ? S.dirty.has(stripExt(it.name)) : false;
+  $('tagPre').classList.toggle('hidden', !(lab && lab.prelabel) || dirty);
+  $('tagDirty').classList.toggle('hidden', !dirty);
+  const jump = $('jump');
+  jump.max = String(Math.max(1, S.images.length));
+  jump.value = String(S.images.length ? S.idx + 1 : 1);
+}
+
+function updateModeTag(){
+  const tag = $('tagMode');
+  if (S.labelsDir){ tag.classList.add('hidden'); }
+  else { tag.classList.remove('hidden'); tag.textContent = '只读：保存将下载 JSON'; }
+}
+
+/* ============================================================
+   交互：加点 / 删点 / 翻页
+   ============================================================ */
+function canvasPos(ev){
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / S.scale, y: (ev.clientY - r.top) / S.scale };
+}
+
+function addPoint(ev){
+  if (!S.ready || !S.img) return;
+  const p = canvasPos(ev);
+  if (p.x < 0 || p.y < 0 || p.x > S.w || p.y > S.h) return;
+  const it = S.images[S.idx];
+  const lab = ensureLabel(it.name);
+  lab.points.push([Math.round(p.x), Math.round(p.y)]);
+  lab.count = lab.points.length;
+  S.dirty.add(stripExt(it.name));
+  draw(); updateHeader(); refreshSidebar();
+}
+
+function deleteNearest(ev){
+  if (!S.ready || !S.img) return;
+  const it = S.images[S.idx];
+  const lab = labelOf(it.name);
+  if (!lab || !lab.points.length){ toast('这张还没有点', 'warn'); return; }
+  const p = canvasPos(ev);
+  let best = -1, bestD = Infinity;
+  lab.points.forEach((q, i) => {
+    const d = Math.hypot(q[0] - p.x, q[1] - p.y);
+    if (d < bestD){ bestD = d; best = i; }
+  });
+  const radius = 14 / S.scale;          // 屏幕 14px 的感受半径
+  if (best < 0 || bestD > radius){ toast('半径内没有点（放大窗口再试或点准一点）', 'warn'); return; }
+  lab.points.splice(best, 1);
+  lab.count = lab.points.length;
+  S.dirty.add(stripExt(it.name));
+  draw(); updateHeader(); refreshSidebar();
+}
+
+function deleteLast(){
+  const it = S.images[S.idx];
+  if (!it) return;
+  const lab = labelOf(it.name);
+  if (!lab || !lab.points.length){ toast('这张还没有点', 'warn'); return; }
+  lab.points.pop();
+  lab.count = lab.points.length;
+  S.dirty.add(stripExt(it.name));
+  draw(); updateHeader(); refreshSidebar();
+}
+
+function go(delta){
+  if (!S.images.length) return;
+  const n = S.images.length;
+  S.idx = Math.min(n - 1, Math.max(0, S.idx + delta));
+  loadCurrent();
+}
+
+/* ============================================================
+   保存
+   ============================================================ */
+function buildJson(name){
+  const lab = ensureLabel(name);
+  const pts = lab.points.map(p => [Math.round(p[0]), Math.round(p[1])]);
+  return {
+    image: name,
+    points: pts,
+    prelabel: false,
+    count: pts.length,
+    updatedAt: nowIso()
+  };
+}
+
+function downloadJson(fileName, obj){
+  const blob = new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+async function saveOne(name, quiet){
+  const stem = stripExt(name);
+  const obj = buildJson(name);
+  if (S.labelsDir){
+    try{
+      const fh = await S.labelsDir.getFileHandle(stem + '.json', { create: true });
+      const w = await fh.createWritable();
+      await w.write(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' }));
+      await w.close();
+      S.labels.set(stem, { points: obj.points, prelabel: false, count: obj.count, updatedAt: obj.updatedAt });
+      S.dirty.delete(stem);
+      if (!quiet) toast('已写回 ' + stem + '.json（' + obj.count + ' 点）', 'ok');
+      return true;
+    }catch(e){
+      toast('写回失败（' + (e && e.message ? e.message : e) + '），改为下载', 'warn');
+    }
+  }
+  downloadJson(stem + '.json', obj);
+  S.labels.set(stem, { points: obj.points, prelabel: false, count: obj.count, updatedAt: obj.updatedAt });
+  S.dirty.delete(stem);
+  if (!quiet) toast('已下载 ' + stem + '.json，请放回 labels 目录', 'warn');
+  return true;
+}
+
+async function saveCurrent(){
+  if (!S.ready || !S.images.length){ toast('先选目录和图片', 'warn'); return; }
+  await saveOne(S.images[S.idx].name);
+  draw(); updateHeader(); refreshSidebar();
+}
+
+async function saveAll(){
+  if (!S.dirty.size){ toast('没有待保存的改动', 'warn'); return; }
+  const names = Array.from(S.dirty).map(stem => {
+    const hit = S.images.find(it => stripExt(it.name) === stem);
+    return hit ? hit.name : (stem + '.jpg');
+  });
+  let n = 0;
+  for (const nm of names){
+    if (await saveOne(nm, true)) n++;
+    if (!S.labelsDir) await new Promise(r => setTimeout(r, 250));
+  }
+  toast(S.labelsDir ? ('已写回 ' + n + ' 个 JSON')
+                    : ('已触发下载 ' + n + ' 个 JSON（浏览器可能拦截多个下载）'),
+        S.labelsDir ? 'ok' : 'warn');
+  draw(); updateHeader(); refreshSidebar();
+}
+
+/* ============================================================
+   事件绑定
+   ============================================================ */
+$('btnPick').onclick = showPicker;
+$('btnImgFs').onclick = openImageDirFs;
+$('btnLabFs').onclick = openLabelsDirFs;
+$('btnImgInput').onclick = () => $('inpImages').click();
+$('btnLabInput').onclick = () => $('inpLabels').click();
+$('btnStart').onclick = () => { if (S.images.length) hidePicker(); else toast('至少先载入图片目录', 'warn'); };
+$('inpImages').onchange = (e) => readImagesFromFileList(e.target.files);
+$('inpLabels').onchange = (e) => readLabelsFromFileList(e.target.files);
+$('btnSave').onclick = saveCurrent;
+$('btnSaveAll').onclick = saveAll;
+$('btnPrev').onclick = () => go(-1);
+$('btnNext').onclick = () => go(1);
+$('btnUndo').onclick = deleteLast;
+$('btnJump').onclick = () => {
+  const n = parseInt($('jump').value, 10);
+  if (!S.images.length) return;
+  if (!n || n < 1 || n > S.images.length){ toast('序号超出范围 1..' + S.images.length, 'warn'); return; }
+  S.idx = n - 1;
+  loadCurrent();
+};
+$('jump').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJump').click(); });
+
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 0){ addPoint(e); }
+  else if (e.button === 2){ e.preventDefault(); deleteNearest(e); }
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (!S.ready) return;
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(-1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(1); }
+  else if (e.key === 's' || e.key === 'S'){ e.preventDefault(); saveCurrent(); }
+  else if (e.key === 'd' || e.key === 'D'){ e.preventDefault(); deleteLast(); }
+});
+
+window.addEventListener('resize', () => { layout(); draw(); });
+
+/* 拖拽：图片文件进 images，json 进 labels */
+function walkEntry(entry, out){
+  return new Promise((resolve) => {
+    if (entry.isFile){
+      entry.file((f) => { out.push(f); resolve(); }, () => resolve());
+    } else if (entry.isDirectory){
+      const reader = entry.createReader();
+      const all = [];
+      const readBatch = () => reader.readEntries((batch) => {
+        if (!batch.length){
+          Promise.all(all.map(e => walkEntry(e, out))).then(() => resolve());
+          return;
+        }
+        batch.forEach(e => all.push(e));
+        readBatch();
+      }, () => resolve());
+      readBatch();
+    } else { resolve(); }
+  });
+}
+
+document.addEventListener('dragover', (e) => { e.preventDefault(); });
+document.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  const items = e.dataTransfer && e.dataTransfer.items;
+  const files = [];
+  if (items && items.length && items[0].webkitGetAsEntry){
+    const entries = [];
+    for (const it of items){
+      const en = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
+      if (en) entries.push(en);
+    }
+    for (const en of entries) await walkEntry(en, files);
+  } else if (e.dataTransfer && e.dataTransfer.files){
+    for (const f of e.dataTransfer.files) files.push(f);
+  }
+  const imgs = files.filter(f => isImage(f.name));
+  const jsons = files.filter(f => /\.json$/i.test(f.name));
+  if (jsons.length){
+    let n = 0;
+    for (const f of jsons){ try{ if (ingestLabelJson(await f.text(), f.name)) n++; }catch(err){} }
+    toast('拖入 ' + n + ' 个标注 JSON', 'ok');
+  }
+  if (imgs.length){
+    setImages(imgs.map(f => ({ name: f.name, file: f, handle: null })));
+  }
+  refreshSidebar(); updateHeader(); updateModeTag();
+});
+
+/* 启动提示 */
+updateHeader();
+updateModeTag();
+showPicker();
+</script>
+</body>
+</html>
